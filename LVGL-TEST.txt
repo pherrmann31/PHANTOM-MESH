@@ -1,0 +1,16 @@
+init
+group ready
+boot ready
+views ready
+theme ready
+before render
+nav 2 201 51 237
+nav 108 201 157 237
+nav 161 201 210 237
+nav 55 201 104 237
+nav 214 201 263 237
+nav 267 201 316 237
+PASS: Home-Benutzername, Kurzname/Fallback, lange Unicode-Namen und Header-Grenzen.
+PASS: PHANTOM Chat-Status-Icons im echten 14px-Font.
+PASS: real LVGL UTF-8 menu text, key input, lower/upper umlauts and non-placeholder glyphs at 12/14/16/20 px
+Dashboard view and emergency panels rendered with LVGL (example data only)

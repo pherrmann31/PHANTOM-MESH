@@ -1,0 +1,27 @@
+PHANTOM MESH 2.9.5 – OTA-Betatest
+Softwareseitig geprüfter Build-Kandidat, noch keine Hardwarefreigabe.
+Basis: PHANTOM MESH 2.9.4, Firmware 518d1da, Device-UI 71ec6f5.
+Ziel: t-deck-tft, ESP32-S3, 16 MB, gemeinsamer LCD-Build T-Deck/T-Deck Plus.
+
+PASS: Compiler/Linker, PlatformIO 6.2.0, Build 109,90 s.
+PASS: Home-Header „Benutzer: [Gerätename]“ im echten LVGL-Renderer,
+      Langname, Kurzname, unbenannter Fallback, langer Unicode-Name,
+      Header-Koordinaten, bestehende Dashboard-/Menü-/Umlaut- und Chat-Glyphen.
+PASS: App 4.257.152 Byte, Slot 6.553.600 Byte, ca. 65%; statisches RAM 139.832 Byte.
+PASS: ESPTool 5.4.0, ESP32-S3/16 MB, Prüfsumme und ESP-Image-SHA256 gültig.
+PASS: Partitions-MD5, App-Slots und Factory-Offsets überprüft.
+PASS: ECDSA P-256 Host-Signaturtest, abweichender Schlüssel,
+      Manipulation, falsches Ziel/Kanal, defektes Image, falsche Version.
+PASS: Tatsächlicher C++-Manifestparser: gleich/älter, falsches Ziel/Kanal,
+      Hashsyntax, zu grosse/kleine Länge und nicht-kanonische Bytes abgelehnt.
+PASS: Lokales Erstschlüssel-/Signaturwerkzeug mit temporärem Testschlüsselpaar,
+      Verifikation, Wiederverwendung, getrennte Ausgaben. Testschlüssel gelöscht.
+PASS: Kumulative Patches gegen beide lokalen Quellbäume rückwärts geprüft.
+      OTA-Kern und Partitionen gegenüber 2.9.4 unverändert, nur Versionsmarker.
+      Der Factory-Bootloader ist der in 2.9.4 statisch geprüfte Bootloader.
+OFFEN: Windows-CMD auf dem Benutzer-PC; echtes WLAN/TLS/OTA, Boot/Rollback,
+      Funk, GPS/BLE, SD-Karte, Display/Trackball/Tastatur auf echter Hardware.
+      GitHub Actions/Release nicht live ausgeführt oder veröffentlicht.
+      Keine Produktionssignatur; Benutzer generiert eigenen Schlüssel lokal.
+      Kein hardwarewirksamer Anti-Rollback/Secure Boot; unbekannter Bootloader
+      kann Rollback verhindern. Erst ein Testgerät prüfen.

@@ -1,0 +1,54 @@
+PHANTOM MESH 2.9.5 - ERSTER GITHUB-OTA-TEST (WINDOWS)
+Testbuild, noch keine Hardwarefreigabe. 2.9.4 muss auf dem Test-T-Deck laufen.
+Erstellt fuer pherrmann31/PHANTOM-MESH. Repo muss oeffentlich sein, damit das
+Geraet die Release-Assets ohne Token laden kann. Keine Familien-Konfiguration,
+Passwoerter oder privaten Schluessel einchecken.
+
+1. In GitHub Desktop mit pherrmann31 anmelden.
+   File > New repository, Name PHANTOM-MESH, Local path z.B. Dokumente/GitHub.
+   README-Checkbox nicht aktivieren, Create repository.
+2. Projekt-ZIP entpacken. Den INHALT des Ordners PHANTOM-MESH in den gerade
+   angelegten Repo-Ordner kopieren (nicht den Ordner verschachteln).
+   Die vorhandene .git NICHT loeschen; auch .github und .gitignore kopieren.
+   In GitHub Desktop: Commit to main, z.B. "PHANTOM MESH 2.9.5 OTA-Test".
+   Danach Publish repository > Keep this code private abwaehlen > Publish.
+   dist/ ist untracked/ignoriert, es enthaelt die lokale OTA-BIN.
+3. Im Repo-Ordner die Datei OTA-TEST-VORBEREITEN.cmd doppelklicken.
+   Auf Windows muss Python 3 installiert sein. Das Skript erzeugt einmalig
+   ein persoenliches Schluesselpaar in Deinem Benutzerordner PHANTOM-MESH-Keys,
+   fragt ein Passwort (mindestens 12 Zeichen) ab und signiert lokal.
+   Das Ergebnis erscheint im Benutzerordner PHANTOM-MESH-OTA-2.9.5:
+     SD-Karte/phantom-ota/public.pem
+     GitHub-Release/PHANTOM-MESH-TDeck-OTA.bin
+     GitHub-Release/phantom.manifest
+     GitHub-Release/phantom.sig
+   Den verschluesselten privaten Schluessel und Passwort separat sichern.
+   NIE private.pem auf SD, ins Repo, auf GitHub oder in einen Chat kopieren.
+   Ohne Windows: python -m pip install cryptography
+                python tools/prepare_test.py
+4. microSD des Test-T-Decks einsetzen; Ordner phantom-ota aus SD-Karte in
+   das Wurzelverzeichnis kopieren. Geraet starten, PHANTOM 2.9.4:
+   Admin -> System -> Firmware-Update -> SCHLUESSEL SD lange druecken.
+   Nur den eigenen gerade erzeugten public.pem verwenden. Nach Erfolgsanzeige
+   die Datei wieder von SD entfernen.
+5. https://github.com/pherrmann31/PHANTOM-MESH/releases/new
+   Choose a tag: beta (Create new tag), Release title:
+   PHANTOM MESH 2.9.5 - OTA-Test. Set as a pre-release anwaehlen.
+   Drei Dateien aus GitHub-Release/ unveraendert anhaengen. Publish release.
+   Kein ZIP und keine USB-factory.bin im Release als OTA verwenden.
+6. T-Deck: WLAN mit Internet aktivieren, Uhrzeit korrekt, Akku geladen.
+   Admin -> System -> Firmware-Update -> BETA PRUEFEN.
+   Erwartet Version 2.9.5. INSTALLIEREN lange druecken, warten.
+   Nach Neustart Home kontrollieren: Benutzer: [eigener Geraetename].
+   Funk, Chat, SOS, Settings, GPS/Karte testen, dann:
+   Admin -> System -> Firmware-Update -> BESTAETIGEN lange druecken.
+   Bei Problemen vor Bestaetigung ROLLBACK oder auf Testgeraet kontrolliert
+   neu starten, sofern der installierte Bootloader Rollback unterstuetzt.
+   Den vorherigen Stand bzw. USB-Recovery separat sichern.
+7. Wenn alles funktioniert, bestaetige den Test. Noch nicht alle
+   Familiengeraete gleichzeitig aktualisieren.
+
+2.9.5 ist ausschliesslich als erster Beta-Test vorbereitet. Der Release ist
+erst nach Deiner lokalen Signatur autorisiert. Eine GitHub Action kann zwar
+Firmware kompilieren, aber ohne Deinen privaten Schluessel kein autorisiertes
+OTA-Update erstellen. Kein Produktivschluessel ist im Paket enthalten.

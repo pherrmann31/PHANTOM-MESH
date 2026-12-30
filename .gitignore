@@ -1,0 +1,17 @@
+checkout/
+.pio/
+.platformio/
+.venv/
+__pycache__/
+*.pyc
+dist/
+*.bin
+*.elf
+*.map
+*.sig
+*.manifest
+*.pem
+*.key
+signed/
+build.log
+tests.log

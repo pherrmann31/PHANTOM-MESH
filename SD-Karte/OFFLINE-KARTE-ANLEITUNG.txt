@@ -1,0 +1,38 @@
+PHANTOM MESH 2.9.5 — Offline-Karte Fluorn-Winzeln + 30 km
+
+Öffentliches Gemeindezentrum: 48.29170 N, 8.49167 E
+Kartengrenzen für Auswahl (ca.):
+Nord: 48.56150 N
+Süd: 48.02190 N
+West: 8.08617 E
+Ost: 8.89717 E
+Die GeoJSON-Datei markiert den 30-km-Kreis. Sie enthält KEINE Kartenkacheln und wird nicht auf dem T-Deck als Karte angezeigt.
+Quelle Mittelpunkt: https://www.geonames.org/6555819/fluorn-winzeln.html
+
+1. Am Computer mit Internet: https://download.tiles.coalition.space/
+2. Zum Gemeindezentrum Fluorn-Winzeln navigieren, 30-km-Kreis (bzw. obige Grenzen)
+   als Bereich zeichnen. Zoom 8–15 empfohlen, später bei Bedarf einen kleinen
+   zentralen Bereich mit Zoom 16–17 hinzufügen.
+3. Als Raster-PMTiles mit PNG-Kacheln speichern (PMTiles v3, unkomprimierte PNG-
+   Kacheln, gzip-Verzeichnis; Vektor-PMTiles/MVT werden nicht unterstützt), oder
+   ZIP mit XYZ-PNG-Kacheln. Attribution beibehalten: © OpenStreetMap contributors.
+4. microSD-Karte: vorhandene Daten sichern, NICHT formatieren, falls Daten vorhanden.
+   In ZIP enthaltene SD-Kartenstruktur bei Bedarf ergänzen, vorhandene Dateien
+   nicht ohne Sicherung überschreiben.
+   PMTiles-Archiv umbenennen in Fluorn-Winzeln.pmtiles und kopieren nach:
+       /maps/Fluorn-Winzeln/Fluorn-Winzeln.pmtiles
+   Bei ZIP-Einzelkacheln: /maps/Fluorn-Winzeln/<z>/<x>/<y>.png
+5. T-Deck einschalten, Admin → GPS / Karte → SD-Karte neu einlesen.
+   Kartenstil Fluorn-Winzeln auswählen, NUR OFFLINE: AN einschalten.
+   PMTiles: Karte öffnet sich automatisch im Archivbereich (oder auf gültigem GPS im Archiv); Zoom wird auf den Archivbereich begrenzt.
+6. Mit ausgeschaltetem WLAN (und ohne Internet) bei mehreren Zoomstufen prüfen.
+
+Das Kartenarchiv ist NICHT in diesem ZIP enthalten: die Webseite lieferte im
+Arbeitsbrowser keine bedienbare Kartenauswahl. Der öffentliche OSM-Standard-
+Tileserver ist nicht für einen Offline-Massendownload zu verwenden.
+
+Treffpunkte sind bewusst nicht voreingestellt. Entscheidet sie gemeinsam.
+
+Optional: /maps/PHANTOM-OSM/.url ist der bereits bekannte Online-Kartenstil.
+          /boot/logo.png ist das optionale PHANTOM-Startlogo. Kopiert diese Dateien
+          nur, wenn ihr den jeweiligen Stil/das Logo einsetzen möchtet.

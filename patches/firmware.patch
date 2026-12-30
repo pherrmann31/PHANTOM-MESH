@@ -1,0 +1,280 @@
+diff --git a/bin/platformio-custom.py b/bin/platformio-custom.py
+index 8e4868f..42aef15 100644
+--- a/bin/platformio-custom.py
++++ b/bin/platformio-custom.py
+@@ -410,7 +410,8 @@ for pref in userPrefs:
+ # General options that are passed to the C and C++ compilers
+ # Calculate unix epoch for current day (midnight)
+ current_date = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+-build_epoch = int(current_date.timestamp())
++# PHANTOM 2.8.7: pinned minimum time of the 2.8.4 base build, for reproducible incremental releases.
++build_epoch = 1798498800 if env.get("PIOENV") == "t-deck-tft" else int(current_date.timestamp())
+ 
+ flags = [
+         "-DAPP_VERSION=" + verObj["long"],
+diff --git a/src/main.cpp b/src/main.cpp
+index 9cbb380..e46862c 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -872,6 +872,19 @@ void setup()
+     // We do this as early as possible because this loads preferences from flash
+     // but we need to do this after main cpu init (esp32setup), because we need the random seed set
+     nodeDB = new NodeDB;
++#if defined(T_DECK) && HAS_TFT && defined(ARCH_ESP32) && !MESHTASTIC_EXCLUDE_BLUETOOTH
++    // Repair old MUI programming configurations before the one-way release of BLE memory.
++    if (config.display.displaymode == meshtastic_Config_DisplayConfig_DisplayMode_COLOR && config.bluetooth.enabled) {
++        if (config.network.wifi_enabled) {
++            config.network.wifi_enabled = false;
++            nodeDB->saveToDisk(SEGMENT_CONFIG);
++            LOG_INFO("PHANTOM BLE: repaired conflicting WLAN setting");
++        }
++        // Reserve the controller/host resources before TFT and other subsystems allocate RAM.
++        // GATT services and advertising still start at the normal point in PowerFSM.
++        NimbleBluetooth::preparePhantomHost();
++    }
++#endif
+ #ifdef ARCH_ESP32
+     // Config is loaded now, and Bluetooth has not been initialized yet. If the
+     // saved config will keep Bluetooth inactive, return its reserved memory early.
+@@ -1661,3 +1674,8 @@ void loop()
+     }
+ }
+ #endif
++
++#if defined(T_DECK) && defined(ARCH_ESP32) && defined(HAS_TFT)
++// Do not accept OTA before user can test the running firmware.
++extern "C" bool verifyRollbackLater() { return true; }
++#endif
+diff --git a/src/modules/AdminModule.cpp b/src/modules/AdminModule.cpp
+index 61248a9..1b970a2 100644
+--- a/src/modules/AdminModule.cpp
++++ b/src/modules/AdminModule.cpp
+@@ -1217,6 +1217,14 @@ void AdminModule::handleSetConfig(const meshtastic_Config &c, bool fromOthers)
+         LOG_INFO("Set config: Bluetooth");
+         config.has_bluetooth = true;
+         config.bluetooth = c.payload_variant.bluetooth;
++#if defined(T_DECK) && HAS_TFT && defined(ARCH_ESP32)
++        // MUI programming mode uses BLE instead of WiFi. Store the two changes
++        // in one config write before the existing reboot; don't rewrite credentials.
++        if (config.bluetooth.enabled && config.display.displaymode == meshtastic_Config_DisplayConfig_DisplayMode_COLOR) {
++            config.network.wifi_enabled = false;
++            LOG_INFO("PHANTOM BLE: WLAN disabled atomically");
++        }
++#endif
+         break;
+     case meshtastic_Config_security_tag: {
+         LOG_INFO("Set config: Security");
+diff --git a/src/modules/ExternalNotificationModule.cpp b/src/modules/ExternalNotificationModule.cpp
+index 704813c..5e8500a 100644
+--- a/src/modules/ExternalNotificationModule.cpp
++++ b/src/modules/ExternalNotificationModule.cpp
+@@ -446,6 +446,16 @@ ProcessMessage ExternalNotificationModule::handleReceived(const meshtastic_MeshP
+ 
+             const bool isDmToUs = !isBroadcast(mp.to) && isToUs(&mp);
+             const bool is_muted = isMutedForPacket(mp);
++            // PHANTOM family alarms also count as bell events on channel 2.
++            // Respect the channel mute and the existing notification/buzzer settings.
++            if (!is_muted && isBroadcast(mp.to) && mp.channel == 1 &&
++                p.portnum == meshtastic_PortNum_TEXT_MESSAGE_APP) {
++                auto hasPrefix = [&](const char *prefix, size_t n) {
++                    return p.payload.size >= n && memcmp(p.payload.bytes, prefix, n) == 0;
++                };
++                containsBell = containsBell || hasPrefix("[ALARM]", 7) ||
++                    hasPrefix("[NOTFALL]", 9) || hasPrefix("[HILFE]", 7);
++            }
+ 
+             const bool buzzerModeIsDirectOnly =
+                 (config.device.buzzer_mode == meshtastic_Config_DeviceConfig_BuzzerMode_DIRECT_MSG_ONLY);
+diff --git a/src/nimble/NimbleBluetooth.cpp b/src/nimble/NimbleBluetooth.cpp
+index b5a3376..56d6d14 100644
+--- a/src/nimble/NimbleBluetooth.cpp
++++ b/src/nimble/NimbleBluetooth.cpp
+@@ -108,6 +108,36 @@ static std::atomic<uint16_t> nimbleBluetoothConnHandle{BLE_HS_CONN_HANDLE_NONE};
+ // triggers a MIC failure + NimBLE host reset; re-entering ble_gap_adv_* from the disconnect
+ // callback while the host is mid-reset crashes (LoadProhibited), so the main task does it instead.
+ static std::atomic<bool> pendingStartAdvertising{false};
++#if defined(T_DECK) && HAS_TFT && defined(ARCH_ESP32)
++// 0 = booting, 1 = host starting, 2 = advertising, 3 = link connected,
++// 4 = advertising retry, 5 = init failure. Name is published once per boot.
++static std::atomic<uint8_t> phantomBleStatus{0};
++static char phantomBleName[20]{};
++extern "C" uint8_t phantom_mesh_ble_status(char *name, size_t capacity)
++{
++    const auto status=phantomBleStatus.load();
++    if (name && capacity) {
++        if (status) snprintf(name,capacity,"%s",phantomBleName);
++        else name[0]=0;
++    }
++    return status;
++}
++bool NimbleBluetooth::preparePhantomHost()
++{
++    if (!phantomBleName[0]) snprintf(phantomBleName,sizeof(phantomBleName),"%s",getDeviceName());
++    phantomBleStatus=1;
++    if (BLEDevice::getInitialized()) return true;
++    purgeIncompatibleBleBonds();
++    LOG_INFO("PHANTOM BLE: preparing host, internal heap %u", (unsigned)ESP.getFreeHeap());
++    if (!BLEDevice::init(phantomBleName)) {
++        phantomBleStatus=5;
++        LOG_ERROR("PHANTOM BLE: host initialization failed");
++        return false;
++    }
++    return true;
++}
++#endif
++
+ 
+ // Set by deinit() before it disconnects. Makes onRead bail immediately instead of arming the
+ // up-to-20s wait, so a read arriving mid-teardown can't pin the NimBLE task and stall the disconnect.
+@@ -223,6 +253,19 @@ class BluetoothPhoneAPI : public PhoneAPI, public concurrency::OSThread
+     {
+         // Service a deferred advertising restart from onDisconnect, gated on ble_hs_synced() so we
+         // never re-enter the GAP API while the host is still mid-reset.
++#if defined(T_DECK) && HAS_TFT && defined(ARCH_ESP32)
++        if (config.bluetooth.enabled && !bleDraining && nimbleBluetooth && nimbleBluetooth->isActive()) {
++            if (checkIsConnected()) {
++                phantomBleStatus=3;
++            } else if (ble_hs_synced() && ble_gap_adv_active()) {
++                phantomBleStatus=2;
++                pendingStartAdvertising=false;
++            } else {
++                phantomBleStatus=4;
++                pendingStartAdvertising=true;
++            }
++        }
++#endif
+         if (pendingStartAdvertising) {
+             if (checkIsConnected()) {
+                 pendingStartAdvertising = false; // a new physical connection beat us to it; nothing to do
+@@ -260,7 +303,12 @@ class BluetoothPhoneAPI : public PhoneAPI, public concurrency::OSThread
+             runOnceHandleToPhoneQueue(); // push data from getFromRadio to onRead
+         }
+ 
+-        // the run is triggered via NimbleBluetoothToRadioCallback and NimbleBluetoothFromRadioCallback
++        // A failed advertisement may not produce a disconnect event. Recheck
++        // while in the T-Deck's programming mode, at a bounded interval.
++#if defined(T_DECK) && HAS_TFT && defined(ARCH_ESP32)
++        if (config.bluetooth.enabled && !bleDraining && nimbleBluetooth && nimbleBluetooth->isActive())
++            return 1000;
++#endif
+         return INT32_MAX;
+     }
+ 
+@@ -787,6 +835,9 @@ class NimbleBluetoothServerCallback : public BLEServerCallbacks
+         // onAuthenticationComplete() never runs; without this, PhoneAPI's next notify treats the
+         // client as gone and closes its session mid-config while the link stays up.
+         nimbleBluetoothConnHandle = connHandle;
++#if defined(T_DECK) && HAS_TFT && defined(ARCH_ESP32)
++        phantomBleStatus=3;
++#endif
+     }
+ 
+     void onDisconnect(BLEServer *pServer, struct ble_gap_conn_desc *desc)
+@@ -804,6 +855,9 @@ class NimbleBluetoothServerCallback : public BLEServerCallbacks
+         // Defer the advertising restart to runOnce (see pendingStartAdvertising): calling
+         // startAdvertising() here would crash if this disconnect was a host reset.
+         pendingStartAdvertising = true;
++#if defined(T_DECK) && HAS_TFT && defined(ARCH_ESP32)
++        phantomBleStatus=4;
++#endif
+         if (bluetoothPhoneAPI) {
+             bluetoothPhoneAPI->setIntervalFromNow(0);
+         }
+@@ -817,6 +871,25 @@ void NimbleBluetooth::startAdvertising()
+     pAdvertising->stop();
+     pAdvertising->reset();
+ 
++#if defined(T_DECK) && HAS_TFT && defined(ARCH_ESP32)
++    // Explicit, valid legacy advertising payload (21 bytes) with the full
++    // Meshtastic service UUID. Name lives in scan response, never competes
++    // for the 31-byte advertising budget.
++    BLEAdvertisementData adv, scan;
++    adv.setFlags(BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP);
++    adv.setCompleteServices(BLEUUID(MESH_SERVICE_UUID));
++    scan.setName(phantomBleName);
++    const bool dataOk=pAdvertising->setAdvertisementData(adv) && pAdvertising->setScanResponseData(scan);
++    if (dataOk && pAdvertising->start(0) && (ble_gap_adv_active() || isConnected())) {
++        phantomBleStatus=isConnected()?3:2;
++        LOG_INFO("PHANTOM BLE: advertising %s",phantomBleName);
++    } else {
++        phantomBleStatus=4;
++        pendingStartAdvertising=true;
++        LOG_ERROR("PHANTOM BLE: advertising failed, retry scheduled");
++    }
++    return;
++#else
+     pAdvertising->addServiceUUID(MESH_SERVICE_UUID);
+     // if (powerStatus->getHasBattery() == 1) {
+     //     pAdvertising->addServiceUUID(BLEUUID((uint16_t)0x180f));
+@@ -833,6 +906,7 @@ void NimbleBluetooth::startAdvertising()
+     } else {
+         LOG_DEBUG("BLE Advertising started");
+     }
++#endif
+ }
+ 
+ void NimbleBluetooth::shutdown()
+@@ -934,12 +1008,21 @@ void NimbleBluetooth::setup()
+     isDeInit = false;
+ 
+ #ifdef ARCH_ESP32
++#if defined(T_DECK) && HAS_TFT
++    if (!preparePhantomHost()) return;
++#else
+     // Runs before BLEDevice::init() reads the bond store, but logs after the "Init" line above so
+     // any bond-cleanup output doesn't appear to precede the module init.
+     purgeIncompatibleBleBonds(); // wipe bonds left in an incompatible on-disk format (post-upgrade)
+ #endif
++#endif
+ 
+-    BLEDevice::init(getDeviceName());
++#if !(defined(T_DECK) && HAS_TFT && defined(ARCH_ESP32))
++    if (!BLEDevice::init(getDeviceName())) {
++        LOG_ERROR("BLE host initialization failed");
++        return;
++    }
++#endif
+     BLEDevice::setPower(ESP_PWR_LVL_P9);
+ 
+     int mtuResult = BLEDevice::setMTU(kPreferredBleMtu);
+@@ -980,6 +1063,13 @@ void NimbleBluetooth::setup()
+     static NimbleBluetoothSecurityCallback securityCallbacks;
+     BLEDevice::setSecurityCallbacks(&securityCallbacks);
+     bleServer = BLEDevice::createServer();
++    if (!bleServer) {
++#if defined(T_DECK) && HAS_TFT && defined(ARCH_ESP32)
++        phantomBleStatus=5;
++#endif
++        LOG_ERROR("BLE server creation failed");
++        return;
++    }
+ 
+     // BLEDevice::createServer calls ble_svc_gap_init, which resets the device
+     // name to default, so set it again.
+diff --git a/src/nimble/NimbleBluetooth.h b/src/nimble/NimbleBluetooth.h
+index dad0a8c..a6b56f6 100644
+--- a/src/nimble/NimbleBluetooth.h
++++ b/src/nimble/NimbleBluetooth.h
+@@ -5,6 +5,9 @@ class NimbleBluetooth : BluetoothApi
+ {
+   public:
+     void setup();
++#if defined(T_DECK) && HAS_TFT && defined(ARCH_ESP32)
++    static bool preparePhantomHost();
++#endif
+     void shutdown();
+     void deinit();
+     void clearBonds();
+diff --git a/variants/esp32s3/t-deck/platformio.ini b/variants/esp32s3/t-deck/platformio.ini
+index 2c1a2c4..691a9b1 100644
+--- a/variants/esp32s3/t-deck/platformio.ini
++++ b/variants/esp32s3/t-deck/platformio.ini
+@@ -91,7 +91,7 @@ build_flags =
+ 
+ lib_deps =
+   ${env:t-deck.lib_deps}
+-  ${device-ui_base.lib_deps}
++  symlink://../device-ui
+   ;https://github.com/bitbank2/bb_captouch/archive/refs/tags/1.3.1.zip
+ 
+ custom_sdkconfig =
