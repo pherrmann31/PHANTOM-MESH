@@ -504,9 +504,20 @@ index dad0a8c..a6b56f6 100644
      void deinit();
      void clearBonds();
 diff --git a/variants/esp32s3/t-deck/platformio.ini b/variants/esp32s3/t-deck/platformio.ini
-index 2c1a2c4..afc6e9b 100644
+index 2c1a2c4..3e45a7a 100644
 --- a/variants/esp32s3/t-deck/platformio.ini
 +++ b/variants/esp32s3/t-deck/platformio.ini
+@@ -28,8 +28,8 @@ build_flags = ${esp32s3_base.build_flags}
+   -I variants/esp32s3/t-deck
+ 
+ lib_deps = ${esp32s3_base.lib_deps}
+-  # renovate: datasource=custom.pio depName=LovyanGFX packageName=lovyan03/library/LovyanGFX
+-  lovyan03/LovyanGFX@1.2.35
++  # LovyanGFX 1.2.35: pinned upstream release commit (registry lookup failed on GitHub Actions)
++  https://github.com/lovyan03/LovyanGFX/archive/1b87851ce2890ee36c97a3e79dbfb6e3a3e725df.zip
+   # renovate: datasource=git-refs depName=ESP8266Audio packageName=https://github.com/meshtastic/ESP8266Audio gitBranch=meshtastic-2.0.0-dacfix
+   https://github.com/meshtastic/ESP8266Audio/archive/343024632ee78d6216907b2353fc943a62422d80.zip
+   # renovate: datasource=custom.pio depName=ESP8266SAM packageName=earlephilhower/library/ESP8266SAM
 @@ -91,9 +91,14 @@ build_flags =
  
  lib_deps =
