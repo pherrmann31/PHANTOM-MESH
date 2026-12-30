@@ -1,0 +1,93 @@
+"""Render/test actual update presentation with LVGL and simulated signed offer.
+No network, device flash or real update occurs.
+Usage: python test_update_dialog.py <device-ui> <lvgl> <liblvgl.a> <preview.ppm>
+"""
+from pathlib import Path
+import tempfile, subprocess, sys
+ui,lvgl,lib,preview=map(lambda x:Path(x).resolve(),sys.argv[1:])
+source=(ui/'source/graphics/TFT/PhantomUpdate.cpp').read_text()
+tick=source[source.index('void setButtonText('):source.index('}\nvoid beginUpdater(')]
+open_code=source[source.index('void openUpdater(bool technical) {'):source.index('\n}\n#else')]
+header=r'''
+#include "lvgl.h"
+#include "graphics/view/TFT/PhantomUpdatePolicy.h"
+#include <cassert>
+#include <cstdio>
+#include <string>
+#include <vector>
+#include <mutex>
+#include <array>
+#include <atomic>
+#include <functional>
+using namespace phantom;
+LV_FONT_DECLARE(ui_font_montserrat_14)
+LV_FONT_DECLARE(ui_font_montserrat_16)
+enum Source { Stable, SD };
+enum Command { CheckStable, CheckSD, Install, Trust, Accept, Rollback, Close, AutoCheck, Diagnose };
+struct Manifest { std::string version,channel; };
+struct Candidate { Manifest m; Source source=Stable; bool valid=false; };
+static bool online=true, testBootFlag=false, isUser=true, isHome=true, isAdmin=false, testNeedsAdmin=false;
+static bool busy=false, keyPresent=true, initialCheckDone=true, wasOnline=false, adminPanel=false,pendingPromptShown=false,panelWasPending=false;
+static std::mutex guard;
+static std::string status,notifiedVersion;
+static Candidate candidate,stableCandidate;
+static lv_obj_t *panel=nullptr,*statusLabel=nullptr,*homeButton=nullptr;
+static lv_group_t *updateGroup=nullptr;
+static std::vector<std::pair<Command,lv_obj_t*>> buttons;
+static std::vector<std::pair<lv_indev_t*,lv_group_t*>> previousGroups;
+static uint32_t bootTick=0,lastAuto=0;
+static unsigned attempts=0;
+static std::function<bool()> homeAllowed=[](){return isHome;};
+bool user(){return isUser;} bool admin(){return isAdmin;} bool pending(){return testBootFlag;} bool connected(){return online;}
+void report(const std::string &s){status=s;} bool start(Command){return false;}
+void dismiss(){if(panel)lv_obj_delete(panel);panel=nullptr;statusLabel=nullptr;buttons.clear();if(updateGroup)lv_group_delete(updateGroup);updateGroup=nullptr;}
+void action(lv_event_t *e){if((Command)(uintptr_t)lv_event_get_user_data(e)==Close)dismiss();}
+void openUpdater(bool technical);
+'''
+main=r'''
+static std::array<uint16_t,320*240> buf{}, frame{};
+void flush(lv_display_t *d,const lv_area_t *a,uint8_t *p){
+    auto *s=(uint16_t *)p;
+    for(int y=a->y1;y<=a->y2;y++)for(int x=a->x1;x<=a->x2;x++)frame[y*320+x]=*s++;
+    lv_display_flush_ready(d);
+}
+int main(int argc,char **argv){
+    lv_init(); auto *d=lv_display_create(320,240);
+    lv_display_set_color_format(d,LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(d,buf.data(),nullptr,sizeof(buf),LV_DISPLAY_RENDER_MODE_FULL);
+    lv_display_set_flush_cb(d,flush);
+    lv_display_set_theme(d,lv_theme_default_init(d,lv_color_hex(0x176b0a),lv_color_hex(0x2cff05),true,&ui_font_montserrat_14));
+    homeButton=lv_button_create(lv_screen_active());lv_label_create(homeButton);
+    stableCandidate={{"3.0.2","stable"},Stable,true};
+    lv_tick_inc(11000);
+    isHome=false;tick(nullptr);assert(!panel);
+    isHome=true;isUser=false;tick(nullptr);assert(!panel);
+    isUser=true;tick(nullptr);assert(panel);assert(buttons.size()==3);
+    assert(buttons[0].first==Install&&buttons[1].first==CheckStable&&buttons[2].first==Close);
+    assert(!lv_obj_has_state(buttons[0].second,LV_STATE_DISABLED));
+    lv_obj_update_layout(panel);lv_refr_now(d);
+    lv_area_t pa;lv_obj_get_coords(panel,&pa);
+    for(auto &entry:buttons){
+        lv_area_t a;lv_obj_get_coords(entry.second,&a);
+        assert(a.x1>=pa.x1&&a.x2<=pa.x2&&a.y1>=pa.y1&&a.y2<=pa.y2);
+    }
+    FILE *f=fopen(argv[1],"wb");assert(f);fprintf(f,"P6\n320 240\n255\n");
+    for(auto c:frame){fputc(((c>>11)&31)*255/31,f);fputc(((c>>5)&63)*255/63,f);fputc((c&31)*255/31,f);}fclose(f);
+    dismiss();tick(nullptr);assert(!panel);assert(!lv_obj_is_hidden(homeButton));
+    openUpdater(false);assert(panel);dismiss();
+    testBootFlag=true;tick(nullptr);assert(panel);assert(buttons[0].first==Accept&&buttons[1].first==Rollback);
+    testBootFlag=false;tick(nullptr);assert(!panel);
+    puts("PASS: Update-Popup auf Home einmalig, keine Unterbrechung auf anderen Seiten oder bei Sperre, Später erhält Hinweis, Benutzer-Buttons passen aufs LCD, Bestätigungsdialog.");
+}
+'''
+with tempfile.TemporaryDirectory(dir=Path.cwd()) as tmp:
+    t=Path(tmp);(t/'test.cpp').write_text(header+tick+open_code+main)
+    flags=['-DLV_CONF_SKIP','-DLV_LVGL_H_INCLUDE_SIMPLE','-I'+str(lvgl),' -I'+str(lvgl/'include/lvgl'),'-I'+str(lvgl/'include'),'-I'+str(ui/'include')]
+    flags=[s.strip() for s in flags]
+    objs=[]
+    for size in (14,16):
+        obj=t/f'font{size}.o'
+        subprocess.run(['gcc',*flags,'-c',str(ui/f'generated/ui_320x240/ui_font_montserrat_{size}.c'),'-o',str(obj)],check=True)
+        objs.append(str(obj))
+    subprocess.run(['g++','-std=c++17',*flags,str(t/'test.cpp'),*objs,str(lib),'-lm','-o',str(t/'test')],check=True)
+    subprocess.run([str(t/'test'),str(preview)],check=True)

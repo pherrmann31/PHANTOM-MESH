@@ -20,7 +20,7 @@ int main(){
     Manifest m; assert(parse(raw,m));
     auto reject=[&](std::string from,std::string to){auto s=raw;s.replace(s.find(from),from.size(),to);assert(!parse(s,m));};
     reject(next,current);reject(next,"0.0.0");reject(next,"099.1.1");
-    reject("stable","nightly");reject("t-deck-tft","t-deck-epaper");
+    reject("stable","nightly");reject("stable","beta");reject("t-deck-tft","t-deck-epaper");
     reject("4256928","6553601");reject("4256928","0004256928");
     reject("4256928","1"); reject(std::string(64,'a'),std::string(64,'g'));
     assert(!parse(raw+"\n",m)); assert(!parse(raw.substr(0,raw.size()-1),m));

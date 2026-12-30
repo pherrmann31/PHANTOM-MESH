@@ -38,7 +38,7 @@ def check_partitions(data):
 
 def manifest(data, version, channel):
     require(re.fullmatch(r"(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})", version), "Versionsformat ungültig")
-    require(channel in ("stable","beta"), "Kanal ungültig")
+    require(channel == "stable", "Kanal ungültig")
     digest = check_image(data, version)
     return f"PHANTOM-MESH-OTA-1\nversion={version}\nchannel={channel}\ntarget=t-deck-tft\nsize={len(data)}\nsha256={digest}\n".encode()
 
@@ -102,7 +102,7 @@ def main():
     k=sub.add_parser("keygen"); k.add_argument("--out-dir",type=Path,required=True)
     c=sub.add_parser("collect"); c.add_argument("--build",type=Path,required=True); c.add_argument("--out",type=Path,required=True); c.add_argument("--version",required=True)
     for name in ("sign","verify"):
-        s=sub.add_parser(name); s.add_argument("--key",type=Path,required=True); s.add_argument("--version",required=True); s.add_argument("--channel",choices=["stable","beta"],required=True)
+        s=sub.add_parser(name); s.add_argument("--key",type=Path,required=True); s.add_argument("--version",required=True); s.add_argument("--channel",choices=["stable"],required=True)
         if name=="sign": s.add_argument("--bin",type=Path,required=True); s.add_argument("--out",type=Path,required=True)
         else: s.add_argument("--dir",type=Path,required=True)
     a=p.parse_args()

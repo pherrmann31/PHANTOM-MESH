@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-echo PHANTOM MESH - Release vorbereiten
+echo PHANTOM MESH - Update vorbereiten (ein normaler Release)
 echo Der private Schluessel bleibt ausschliesslich auf Deinem Computer.
 where py >nul 2>nul
 if errorlevel 1 goto python

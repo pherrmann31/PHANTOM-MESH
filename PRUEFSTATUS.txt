@@ -1,41 +1,29 @@
-PHANTOM MESH 3.0.0 – Stable/Beta Update-System
-Softwareseitig geprüfter Build-Kandidat; keine abschließende Hardwarefreigabe.
-Basis: PHANTOM 2.9.5; Firmware 518d1da; Device-UI 71ec6f5.
-Buildziel t-deck-tft, ESP32-S3 / 16 MB Flash / LCD T-Deck und Plus.
+PHANTOM MESH 3.0.1 – Einfaches OTA (ein Release für alle)
+Softwareseitig geprüfter Build-Kandidat, noch keine Hardwarefreigabe.
+Basis: PHANTOM 3.0.0; unveränderte Meshtastic-/Device-UI-Basis.
+Ziel: t-deck-tft, ESP32-S3, 16 MB Flash, T-Deck und Plus LCD.
 
-PASS: PlatformIO 6.2.0, finales Compiler-/Linkergebnis (106,04 s).
-PASS: ESP32-S3 Image 4.264.688 Byte, App-Slot 6.553.600 Byte (65,1%).
-      Statisches RAM 140.040/327.680 Byte (42,7%). ESPTool 5.4.0
-      bestätigt Image-Checksum und SHA256-Validierung.
-PASS: Partitions-MD5 und exakte App0-/App1-Größe, Factory-Offsets,
-      USB-Update/OTA-BIN sind bytegleich.
-PASS: Native C++-Richtlinientests: normale Installation nur aus Stable mit
-      gültigem signierten Stable-Kanal; Admin-Sperre für Beta/SD, Rechte für
-      Teststart, keine automatische Prüfung ohne WLAN/Schlüssel/Timer oder
-      während einer Installation, maximal 3 Versuche pro Verbindungsphase.
-PASS: Native LVGL Dashboard-Test inklusive Home-Hinweis, normalem Update-
-      Menüpunkt, verborgenem Admin-Update-Menü im Benutzermodus, UTF-8/Chat.
-      Vorschau verwendet simulierte Version 3.0.1, kein tatsächliches Release.
-PASS: Tatsächlicher C++ Manifestparser lehnt gleiche/ältere Versionen,
-      falsches Ziel/Kanal, nicht-kanonische Daten und falsche Länge ab.
-PASS: ECDSA P-256 Host-Signaturtests, beschädigte/manipulierte Images und
-      falsche Schlüssel abgelehnt.
-PASS: Release-Werkzeug erzeugt Stable/Beta getrennt und prüft Signaturen;
-      Testschlüsselpaar nur temporär; identischer öffentlicher Schlüssel,
-      kein privater Schlüssel in Ausgabe oder ZIP.
-PASS: Kumulative Source-Patches rückwärts gegen lokale Quellbäume geprüft.
-      OTA-Key-Preferences namespace ph-ota / pubkey bleibt unverändert.
+PASS: PlatformIO Build 99,77 s, RAM 42,7 %, Flash 65,1 %.
+App: 4.264.304 Byte / 6.553.600 Byte
+SHA256 b54e424b64d35ba74011b48e1a73897e9bcd4be0855d51431829fe9ada02c170
+PASS: ESP32-S3 Image-Checksum, eingebetteter SHA256, Partitions-MD5,
+App0/App1 und Factory-Offsets.
+PASS: tatsächlicher C++ Manifestparser lehnt Beta, ungültige Targets,
+gleich/älter, falsche Länge und nicht-kanonische Eingabe ab.
+PASS: Host-Richtlinientest für Benutzer/Admin, Auto-Prüfung, Teststart.
+PASS: tatsächliche Update-UI und Timerlogik mit nativem LVGL und simulierter
+Kandidaten-/WLAN-/Sperrlogik: Fenster nur auf Home, einmal pro Version
+pro Boot, Später erhält Home-Hinweis, drei Benutzerbuttons passen in 320x240,
+Bestätigungsdialog erscheint und schließt bei bestätigtem Boot.
+Vorschau enthält simulierte 3.0.2, kein echtes Release.
+PASS: Host-ECDSA-Tests, signierte Manifest-/Image-Prüfung, falscher Schlüssel,
+manipulierter Hash/Signatur/Target/Kanal und Partitionen zurückgewiesen.
+PASS: Windows-Signierhelfer (Python-Funktion unter Linux getestet): einmal
+signieren, erneute Ausführung verifiziert ohne Überschreiben, ein Ausgabeordner,
+kein Private Key in Release-/SD-Ausgabe. Windows .cmd nicht live ausgeführt.
+PASS: Kumulative Patches rückwärts gegen lokale Quellbäume geprüft.
+NVS-Schlüssel ph-ota/pubkey unverändert; OTA-Transport wie 3.0.0.
 
-HTTPS überarbeitet: Open/Fetch-Headers/Read statt eventbasierter Body-Senke,
-grösserer TX-Puffer für lange signierte GitHub-Redirect-URLs, explizite
-HTTPS-Weiterleitungen, Vollständigkeitsprüfung, TLS-Zertifikatsbundle
-weiter aktiv, HTTP-/TLS-/SD-Diagnose. SDK-Quellcode bestätigt TX-Puffer-
-begrenzung der Request-Zeile. Die konkrete bisherige Fehlerursache auf dem
-Gerät ist noch nicht durch Hardware-Logs nachgewiesen.
-
-OFFEN: WLAN/TLS/Redirects auf dem echten Gerät, automatische Prüfung/
-Home-Hinweis im echten Gerätebetrieb, tatsächlicher Stable/Beta-Slotwechsel,
-Rollback und Funktionsregression auf T-Deck/Plus. Keine abgeschlossene
-Hardwarefreigabe. GitHub Actions nicht live ausgeführt. Lokaler privater
-Schlüssel des Betreibers muss den Release autorisieren. Der sichere
-erste Wechsel von 2.9.5 auf 3.0.0 nutzt den bereits funktionierenden SD-Weg.
+OFFEN: WLAN/GitHub-HTTPS, Download/Slotwechsel, tatsächlicher Rollback,
+Funk/GPS/BLE/SD/Notfallfunktionen auf physischem Gerät; GitHub Actions nicht
+live ausgeführt. Vor Familienbetrieb auf einem Gerät testen.

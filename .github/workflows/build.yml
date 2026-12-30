@@ -24,6 +24,7 @@ jobs:
           python setup.py --build 2>&1 | tee build.log
       - name: Verify and collect images
         run: |
+          set -o pipefail
           VERSION=$(cat VERSION)
           python tools/release.py collect --build checkout/firmware/.pio/build/t-deck-tft --out dist --version "$VERSION"
           python tests/test_release.py dist/PHANTOM-MESH-TDeck-OTA.bin checkout/firmware/.pio/build/t-deck-tft/partitions.bin "$VERSION" | tee tests.log

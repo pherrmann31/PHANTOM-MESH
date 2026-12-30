@@ -31,5 +31,6 @@ def main():
     bad=bytearray(parts);bad[20]^=1
     reject(lambda: check_partitions(bad))
     reject(lambda: manifest(app,version,"nightly"))
+    reject(lambda: manifest(app,version,"beta"))
     print("PASS: ECDSA P-256/SHA256, falscher Schlüssel, manipulierte Signatur/Kanal/Ziel, beschädigtes/abgeschnittenes Image, falsche Version, manipulierte Partitionstabelle.")
 if __name__=="__main__": main()

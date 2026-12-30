@@ -1,22 +1,21 @@
-# PHANTOM MESH 3.0.0 – Philipp Herrmann
+# PHANTOM MESH 3.0.1 – Philipp Herrmann
 
 Eigene, nicht offizielle Meshtastic-Firmware für **LILYGO T-Deck / T-Deck Plus mit LCD (ESP32-S3, 16 MB Flash)**.
-Das Mesh-Protokoll basiert unverändert auf Meshtastic 2.8.4 / Firmware-Commit 518d1da; deshalb kann in der Meshtastic-App oder in Image-Metadaten weiterhin 2.8.4 erscheinen. PHANTOM-Firmware-Version: 3.0.0.
+Das Mesh-Protokoll basiert unverändert auf Meshtastic 2.8.4 / Firmware-Commit 518d1da; deshalb kann in der Meshtastic-App oder in Image-Metadaten weiterhin 2.8.4 erscheinen. PHANTOM-Firmware-Version: 3.0.1.
 
-## Neu in 3.0.0
-- Automatische Stable-Prüfung nach dem Start, wenn WLAN-IP und eigener Schlüssel vorhanden sind. Keine automatische Installation, bis zu drei Versuche nach Fehler, fünf Minuten Abstand; adminseitig abschaltbar.
-- Home-Hinweis und Setup-Firmware-Update für normale Benutzer. Ausschließlich online signierte Stable-Versionen. Nach Teststart Bestätigen/Rollback.
-- Admin: Stable/Beta/SD manuell, Auto-Prüfung, Diagnose, erstmalige Schlüsselverwaltung. Beta/SD sind nicht im normalen Benutzermodus verfügbar. Beta-Teststart erfordert Admin.
-- HTTPS-Downloader mit größerem Request-Puffer für lange GitHub-Weiterleitungen, Header-/Streaming-Leseweg und HTTP-/TLS-/SD-Diagnosen. Kein Abschalten der Zertifikatsprüfung.
-- Release-Werkzeug mit Auswahl Normal/Stable oder Beta und bestehendem privaten Schlüssel.
-- Zum Wechsel von 2.9.5 auf 3.0.0 zuerst SD-OTA am Testgerät. GitHub-HTTPS ist noch auf Hardware zu prüfen. Anleitung: START-HIER-3.0.0.txt.
-- Personalisierter Home-Header aus 2.9.5 bleibt.
+## Neu in 3.0.1
+- Nur noch ein Update-Kanal. Nach einem Neustart wird bei vorhandener WLAN-Verbindung und eingerichtetem Vertrauensschlüssel im Hintergrund nach einer neueren signierten Version gesucht.
+- Auf Home erscheint ein Update-Fenster mit „JETZT INSTALLIEREN“ und „SPÄTER / ZURÜCK“. Der Hinweis bleibt auf Home. Keine Unterbrechung einer offenen Chat-/SOS-Seite durch das automatische Fenster.
+- Auch Benutzer können jederzeit in Einstellungen → Firmware-Update prüfen und per kurzem Tastendruck installieren.
+- Nach dem Neustart „JA, ALLES OK“ bestätigen; bei Problemen gibt es den Rückweg zur vorherigen Firmware. Admin verwaltet einmalig den öffentlichen Schlüssel, Diagnose und SD-Notfallweg.
+- Das Windows-Werkzeug RELEASE-VORBEREITEN.cmd signiert ausschließlich normale Releases, ohne Kanalauswahl. Der private Schlüssel bleibt lokal.
+- Anleitung: START-HIER-3.0.1.txt. Hardwareprüfung am Testgerät erforderlich.
 
 ## Aus 2.9.4 übernommen
 - Chat: Uhr (wartet), Häkchen (im Mesh gehört), zwei Häkchen (Direkt-ACK bzw. Lesebestätigung), Warnsymbol (Fehler); grüner Rahmen bei expliziter Lesebestätigung, roter bei Fehler, weißer Rahmen bei Funk-ACK. Text wird unverändert angezeigt, auch # und Umlaute. Admin sieht Zeit, bekannte Hops, Signalwerte und ID, Benutzer keine technischen Details. Nur PHANTOM-Geräte mit der Lesefunktion können gelesen explizit bestätigen; Funk-ACK ist keine Lesebestätigung. Ein Kanal-ACK belegt nicht die Zustellung an alle Mitglieder.
 - Dialoge: zentrierte, scrollbare Fenster; Neustart/Abbrechen getrennt, längere Meldungen umbrochen.
 - Karte: Raster-PMTiles-Header prüfen; im Offline-Modus Archiv-Zoomgrenzen übernehmen und bei Auswahl/Start auf aktuelles GPS im Archiv oder Archiv-Zentrum springen. Die Archivmitte ist **kein** GPS-Fix. Admin-Diagnose zeigt SD, Stile und erkannte Rasterarchive. XYZ-PNG bleibt möglich, dort den Ausschnitt manuell wählen. Online-URL-Einstellungen bleiben.
-- Admin → System → Firmware-Update: manuelle Prüfung Stable, Beta, SD; Signatur-Pinning, Versions-/Ziel-/Kanal-/Längenprüfung, HTTPS-Zertifikatprüfung, SHA-256, inaktiver OTA-Slot, abschließende ESP-Imageprüfung und Teststart. Der zuletzt verwendete Benutzer-/Adminmodus und bisherige Funktionen bleiben.
+- Admin → System → Firmware-Update: manuelle Prüfung, SD; Signatur-Pinning, Versions-/Ziel-/Kanal-/Längenprüfung, HTTPS-Zertifikatprüfung, SHA-256, inaktiver OTA-Slot, abschließende ESP-Imageprüfung und Teststart. Der zuletzt verwendete Benutzer-/Adminmodus und bisherige Funktionen bleiben.
 - Kein automatischer Download oder Update; keine privaten Schlüssel oder Passwörter im Quellcode.
 
 ## 1. USB-Alternative (nur bei passender App0-Installation)
@@ -43,8 +42,8 @@ Admin → GPS/Karte → SD-Karte neu einlesen → Kartenstil wählen → NUR OFF
 ```sh
 python -m pip install platformio==6.2.0 cryptography
 python setup.py --build
-python tools/release.py collect --build checkout/firmware/.pio/build/t-deck-tft --out dist --version 3.0.0
-python tests/test_release.py dist/PHANTOM-MESH-TDeck-OTA.bin checkout/firmware/.pio/build/t-deck-tft/partitions.bin 3.0.0
+python tools/release.py collect --build checkout/firmware/.pio/build/t-deck-tft --out dist --version 3.0.1
+python tests/test_release.py dist/PHANTOM-MESH-TDeck-OTA.bin checkout/firmware/.pio/build/t-deck-tft/partitions.bin 3.0.1
 ```
 Die Quellen sind als kumulative Git-Patches mit gepinnten Upstream-Commits enthalten; es handelt sich nicht um ein bereits ausgechecktes vollständiges SDK. setup.py lädt die Originalquellen, Submodule und den Toolchain-Abhängigkeiten. Lizenztexte und Autorenhinweise bleiben erhalten. HISTORIE-2.9.3.md enthält ältere Details, nicht den aktuellen Prüfstatus. Actions wurden lokal vorbereitet, nicht auf GitHub ausgeführt.
 
@@ -56,14 +55,12 @@ python tools/release.py keygen --out-dir ../PHANTOM-PRIVAT
 ```
 Wähle ein starkes Passwort und sichere den verschlüsselten private.pem und das Passwort separat. NIEMALS private.pem, Passwort oder GitHub-Token in GitHub/Actions/Chat/SD hinterlegen. Nur public.pem auf eine eigene vertrauenswürdige SD nach /phantom-ota/public.pem kopieren. T-Deck: Admin → System → Firmware-Update → SCHLÜSSEL SD lange drücken. Schlüssel wird einmalig in NVS gespeichert. Entferne anschließend public.pem von der SD. Es gibt keinen automatischen Schlüsselwechsel; Verlust des privaten Schlüssels erfordert kontrollierte Neuinitialisierung/Neuflash mit Sicherung. Kein Secure Boot oder hardware-erzwungenes Anti-Rollback; physischer Zugriff / manipulierte Erstinstallation liegt außerhalb des Schutzmodells.
 
-## 5. GitHub Stable/Beta
-Siehe START-HIER-3.0.0.txt. Das lokale Werkzeug RELEASE-VORBEREITEN.cmd nutzt den vorhandenen Schlüssel und fragt nach 1 (Stable) oder 2 (Beta). Signed Assets werden getrennt ausgegeben. GitHub Stable: Tag v3.0.0, Latest und kein Pre-release. Beta: Tag beta, Pre-release. Der Firmware-Code prüft das signierte Kanalfeld; falscher Kanal und gleiche/ältere Versionen werden abgelehnt. Alle drei Dateien gemeinsam hochladen; keine automatisierte Veröffentlichung.
-Für 3.0.1+ müssen VERSION, Branding und OTA-Versionsmarker in den Quellen sowie kumulative Patches konsistent aktualisiert werden. Neue Versionen erst nach Build und Test signieren.
-Auf SD zum Update die drei Release-Assets (BIN, phantom.manifest, phantom.sig) nach /phantom-ota/ kopieren. Der öffentliche Schlüssel muss dort nicht erneut abgelegt werden, wenn er bereits im Gerät hinterlegt ist.
+## 5. GitHub-Updates
+Siehe START-HIER-3.0.1.txt. RELEASE-VORBEREITEN.cmd verwendet den vorhandenen lokalen Schlüssel und erstellt die drei signierten Release-Dateien. Normaler GitHub-Release mit Tag v3.0.1, Latest, kein Pre-release. Keine automatische Veröffentlichung durch CI; ein Push allein genügt nicht. Manifest und Signatur bleiben mit 3.0.0 kompatibel.
 
 ## 6. Rollback und Abnahme
 App0: 0x10000–0x64ffff; App1: 0x650000–0xc8ffff. Beide 0x640000 = 6.553.600 Byte. OTADATA 0xe000 (8 KiB), NVS 0x9000. Update schreibt ausschließlich in den anderen App-Slot, erst bei gültigem Image und SHA-256 wechselt die Bootpartition.
-Der ESP-IDF/Arduino-SDK-Build hat CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE aktiviert. PHANTOM verschiebt Arduino-Autoakzeptanz durch verifyRollbackLater() bis zur manuellen Bestätigung. Nach dem Update Teststart: prüfen, dann im Admin-System-Update BESTÄTIGEN lange drücken. Bei Fehler ROLLBACK lange drücken bzw. vor Bestätigung erneut starten, sofern der installierte Bootloader das Rollback unterstützt. Ein Stromverlust während des Downloads lässt den bisherigen Bootslot aktiv. Ein Reset im unbestätigten Teststart kann zum vorigen Slot zurückführen. Rollback ersetzt keine Datensicherung (NVS/SD werden dadurch nicht zurückgesetzt).
+Der ESP-IDF/Arduino-SDK-Build hat CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE aktiviert. PHANTOM verschiebt Arduino-Autoakzeptanz durch verifyRollbackLater() bis zur manuellen Bestätigung. Nach dem Update Teststart: Funk und Bedienung prüfen, dann „JA, ALLES OK“ einmal drücken. Bei Fehler „PROBLEM: ZURÜCK (LANG)“ lange drücken bzw. vor Bestätigung erneut starten, sofern der installierte Bootloader das Rollback unterstützt. Ein Stromverlust während des Downloads lässt den bisherigen Bootslot aktiv. Ein Reset im unbestätigten Teststart kann zum vorigen Slot zurückführen. Rollback ersetzt keine Datensicherung (NVS/SD werden dadurch nicht zurückgesetzt).
 WICHTIG: App-USB-Update aktualisiert den Bootloader nicht. Auf einem Gerät mit unbekanntem Bootloader ist Rollback nicht garantiert. Vor Freigabe mit einem Testgerät und einer bekannten, passenden Vollinstallation Bootloader und echte Zustände erproben; nicht voraussetzen. Falls das Update bereits bestätigt wurde, kein automatisches Downgrade über die Update-UI; USB-Recovery mit Sicherung erforderlich. Das alte Meshtastic-OTA-Loaderverfahren wird nicht mit diesem Slot-Verfahren gemischt.
 Abnahmeliste (am Gerät, vor Verwendung im Notfall):
 - T-Deck und Plus LCD: Start, Display, Trackball, Touch, Tastatur, Umlaute; Neustartdialog und lange Meldungen.

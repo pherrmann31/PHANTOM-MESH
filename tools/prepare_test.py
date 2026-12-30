@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local stable/beta signing helper. Does not publish or upload secret keys."""
+"""Local single-channel signing helper. Does not publish or upload secret keys."""
 from pathlib import Path
 import shutil
 import subprocess
@@ -17,18 +17,13 @@ SD=OUTPUT/"SD-Karte"/"phantom-ota"
 def run(*args):
     subprocess.run([sys.executable,str(ROOT/"tools"/"release.py"),*map(str,args)],check=True)
 
-def main(channel=None):
+def main():
     global OUTPUT, RELEASE, SD
-    if channel is None:
-        print("1 - NORMAL / STABLE (für alle)\n2 - BETA (nur manuell / Admin)")
-        selection=input("Auswahl [1/2]: ").strip()
-        channel={"1":"stable","2":"beta"}.get(selection)
-    if channel not in ("stable","beta"):
-        raise SystemExit("Keine gültige Auswahl. Abbruch ohne Dateien.")
-    OUTPUT=Path.home()/("PHANTOM-MESH-OTA-"+VERSION)/channel
+    channel="stable"
+    OUTPUT=Path.home()/("PHANTOM-MESH-OTA-"+VERSION)
     RELEASE=OUTPUT/"GitHub-Release"
     SD=OUTPUT/"SD-Karte"/"phantom-ota"
-    tag="v"+VERSION if channel=="stable" else "beta"
+    tag="v"+VERSION
     if not IMAGE.is_file():
         raise SystemExit("OTA-BIN fehlt im dist-Ordner. Bitte zuerst das vollständige Projekt entpacken.")
     if ROOT==KEY_DIR.resolve() or ROOT in KEY_DIR.resolve().parents:
@@ -59,14 +54,14 @@ def main(channel=None):
     if not copy.exists():
         shutil.copyfile(public,copy)
     print("\nFERTIG: ",OUTPUT)
-    print("SD-Karte: Nur den Ordner phantom-ota aus SD-Karte auf microSD kopieren.")
+    print("SD-Notfallweg: Drei Release-Dateien aus GitHub-Release in phantom-ota auf microSD kopieren. public.pem nur fuer erstmalige Einrichtung.")
     print("GitHub-Release: Tag "+tag)
-    print("Normales Release / Latest" if channel=="stable" else "Pre-release / Nicht als Latest")
+    print("Normales Release / Latest (kein Pre-release)")
     print("Die drei Dateien aus GitHub-Release unverändert anhängen.")
     print("https://github.com/pherrmann31/PHANTOM-MESH/releases/new")
     print("Privater Schluessel: "+str(private)+" (NICHT hochladen, offline sichern).")
     if os.name=="nt":
-        os.startfile(str(OUTPUT))
+        os.startfile(str(RELEASE))
 
 if __name__=="__main__":
     main()

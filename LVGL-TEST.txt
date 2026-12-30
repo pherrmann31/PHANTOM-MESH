@@ -1,17 +1,29 @@
-init
-group ready
-boot ready
-views ready
-theme ready
-before render
-nav 2 201 51 237
-nav 108 201 157 237
-nav 161 201 210 237
-nav 55 201 104 237
-nav 214 201 263 237
-nav 267 201 316 237
-PASS: Home-Benutzername, Kurzname/Fallback, lange Unicode-Namen und Header-Grenzen.
-PASS: Update-Hinweis auf Home, normaler Menüpunkt sichtbar und technischer Menüpunkt im Benutzer-Modus verborgen.
-PASS: PHANTOM Chat-Status-Icons im echten 14px-Font.
-PASS: real LVGL UTF-8 menu text, key input, lower/upper umlauts and non-placeholder glyphs at 12/14/16/20 px
-Dashboard view and emergency panels rendered with LVGL (example data only)
+PHANTOM MESH 3.0.1 – Einfaches OTA (ein Release für alle)
+Softwareseitig geprüfter Build-Kandidat, noch keine Hardwarefreigabe.
+Basis: PHANTOM 3.0.0; unveränderte Meshtastic-/Device-UI-Basis.
+Ziel: t-deck-tft, ESP32-S3, 16 MB Flash, T-Deck und Plus LCD.
+
+PASS: PlatformIO Build 99,77 s, RAM 42,7 %, Flash 65,1 %.
+App: 4.264.304 Byte / 6.553.600 Byte
+SHA256 b54e424b64d35ba74011b48e1a73897e9bcd4be0855d51431829fe9ada02c170
+PASS: ESP32-S3 Image-Checksum, eingebetteter SHA256, Partitions-MD5,
+App0/App1 und Factory-Offsets.
+PASS: tatsächlicher C++ Manifestparser lehnt Beta, ungültige Targets,
+gleich/älter, falsche Länge und nicht-kanonische Eingabe ab.
+PASS: Host-Richtlinientest für Benutzer/Admin, Auto-Prüfung, Teststart.
+PASS: tatsächliche Update-UI und Timerlogik mit nativem LVGL und simulierter
+Kandidaten-/WLAN-/Sperrlogik: Fenster nur auf Home, einmal pro Version
+pro Boot, Später erhält Home-Hinweis, drei Benutzerbuttons passen in 320x240,
+Bestätigungsdialog erscheint und schließt bei bestätigtem Boot.
+Vorschau enthält simulierte 3.0.2, kein echtes Release.
+PASS: Host-ECDSA-Tests, signierte Manifest-/Image-Prüfung, falscher Schlüssel,
+manipulierter Hash/Signatur/Target/Kanal und Partitionen zurückgewiesen.
+PASS: Windows-Signierhelfer (Python-Funktion unter Linux getestet): einmal
+signieren, erneute Ausführung verifiziert ohne Überschreiben, ein Ausgabeordner,
+kein Private Key in Release-/SD-Ausgabe. Windows .cmd nicht live ausgeführt.
+PASS: Kumulative Patches rückwärts gegen lokale Quellbäume geprüft.
+NVS-Schlüssel ph-ota/pubkey unverändert; OTA-Transport wie 3.0.0.
+
+OFFEN: WLAN/GitHub-HTTPS, Download/Slotwechsel, tatsächlicher Rollback,
+Funk/GPS/BLE/SD/Notfallfunktionen auf physischem Gerät; GitHub Actions nicht
+live ausgeführt. Vor Familienbetrieb auf einem Gerät testen.

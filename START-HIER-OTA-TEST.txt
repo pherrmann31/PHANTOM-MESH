@@ -1,2 +1,1 @@
-Für PHANTOM MESH 3.0.0 bitte START-HIER-3.0.0.txt verwenden.
-Die bisherige OTA-TEST-VORBEREITEN.cmd öffnet jetzt das neue Release-Werkzeug.
+Bitte die aktuelle START-HIER-3.0.1.txt verwenden. Es gibt keine Beta-Auswahl mehr.

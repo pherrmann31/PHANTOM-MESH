@@ -331,7 +331,7 @@ index 0000000..e7aa535
 +}
 diff --git a/include/graphics/view/TFT/PhantomUpdate.h b/include/graphics/view/TFT/PhantomUpdate.h
 new file mode 100644
-index 0000000..2918af5
+index 0000000..a618d82
 --- /dev/null
 +++ b/include/graphics/view/TFT/PhantomUpdate.h
 @@ -0,0 +1,8 @@
@@ -340,7 +340,7 @@ index 0000000..2918af5
 +#include "lvgl.h"
 +class IStorage;
 +namespace phantom {
-+void beginUpdater(IStorage *storage,std::function<bool()> adminAuth,std::function<bool()> userAuth,lv_obj_t *home);
++void beginUpdater(IStorage *storage,std::function<bool()> adminAuth,std::function<bool()> userAuth,lv_obj_t *home,std::function<bool()> homeAuth);
 +void openUpdater(bool technical);
 +}
 diff --git a/include/graphics/view/TFT/PhantomUpdatePolicy.h b/include/graphics/view/TFT/PhantomUpdatePolicy.h
@@ -4244,10 +4244,10 @@ index 0000000..1702086
 +0x80,0x1c,0x80,0x00,0x00,0x00,
 diff --git a/source/graphics/TFT/PhantomUpdate.cpp b/source/graphics/TFT/PhantomUpdate.cpp
 new file mode 100644
-index 0000000..ec28ffa
+index 0000000..230be7d
 --- /dev/null
 +++ b/source/graphics/TFT/PhantomUpdate.cpp
-@@ -0,0 +1,333 @@
+@@ -0,0 +1,341 @@
 +// PHANTOM signed OTA transport. No credentials or private keys in firmware.
 +#if defined(T_DECK) && defined(ARDUINO_ARCH_ESP32) && defined(VIEW_320x240)
 +#include "graphics/view/TFT/PhantomUpdate.h"
@@ -4278,10 +4278,10 @@ index 0000000..ec28ffa
 +namespace phantom {
 +namespace {
 +constexpr char repo[]="https://github.com/pherrmann31/PHANTOM-MESH/releases/";
-+constexpr char current[]="3.0.0";
++constexpr char current[]="3.0.1";
 +constexpr char folder[]="/phantom-ota/";
-+enum Source { Stable, Beta, SD };
-+enum Command { CheckStable, CheckBeta, CheckSD, Install, Trust, Accept, Rollback, Close, AutoCheck, ToggleAuto, Diagnose };
++enum Source { Stable, SD };
++enum Command { CheckStable, CheckSD, Install, Trust, Accept, Rollback, Close, AutoCheck, Diagnose };
 +struct Manifest {
 +    std::string raw, version, channel;
 +    size_t size=0;
@@ -4289,8 +4289,8 @@ index 0000000..ec28ffa
 +};
 +struct Candidate { Manifest m; Source source=Stable; bool valid=false; };
 +static IStorage *volume=nullptr;
-+static std::function<bool()> adminAllowed,userAllowed;
-+static std::atomic<bool> busy{false},keyPresent{false},autoEnabled{true};
++static std::function<bool()> adminAllowed,userAllowed,homeAllowed;
++static std::atomic<bool> busy{false},keyPresent{false};
 +static std::atomic<bool> initialCheckDone{false},testNeedsAdmin{true};
 +static std::mutex guard;
 +static std::string status="Signierte Updates", diagnostic="Noch keine Prüfung.", transferError;
@@ -4300,7 +4300,8 @@ index 0000000..ec28ffa
 +static std::vector<std::pair<Command,lv_obj_t*>> buttons;
 +static lv_group_t *updateGroup=nullptr;
 +static std::vector<std::pair<lv_indev_t*,lv_group_t*>> previousGroups;
-+static bool adminPanel=false;
++static bool adminPanel=false, pendingPromptShown=false, panelWasPending=false;
++static std::string notifiedVersion;
 +static uint32_t bootTick=0,lastAuto=0;
 +static unsigned attempts=0;
 +static bool wasOnline=false;
@@ -4328,7 +4329,7 @@ index 0000000..ec28ffa
 +bool parse(const std::string &s,Manifest &m,bool requireNewer=true) {
 +    char v[24]{},ch[12]{},h[65]{};unsigned sz=0;int n=0;
 +    if(sscanf(s.c_str(),"PHANTOM-MESH-OTA-1\nversion=%23[0-9.]\nchannel=%11[a-z]\ntarget=t-deck-tft\nsize=%u\nsha256=%64[0-9a-f]\n%n",v,ch,&sz,h,&n)!=4||
-+       n!=(int)s.size()||sz<1024||sz>0x640000||(strcmp(ch,"stable")&&strcmp(ch,"beta"))||!decodeHex(h,m.hash))return false;
++       n!=(int)s.size()||sz<1024||sz>0x640000||strcmp(ch,"stable")||!decodeHex(h,m.hash))return false;
 +    unsigned va,vb,vc;if(!version(v,va,vb,vc)||(requireNewer&&!newer(v)))return false;
 +    char check[240];snprintf(check,sizeof(check),"PHANTOM-MESH-OTA-1\nversion=%s\nchannel=%s\ntarget=t-deck-tft\nsize=%u\nsha256=%s\n",v,ch,sz,h);
 +    if(s!=check)return false;
@@ -4409,7 +4410,7 @@ index 0000000..ec28ffa
 +bool transfer(Source src,const char *name,const Sink &sink) {
 +    transferError.clear();
 +    if(src==SD)return file(name,sink);
-+    return https(std::string(repo)+(src==Stable?"latest/download/":"download/beta/")+name,sink);
++    return https(std::string(repo)+"latest/download/"+name,sink);
 +}
 +bool small(Source src,const char *name,std::vector<unsigned char> &out,size_t max) {
 +    return transfer(src,name,[&](const unsigned char *p,size_t n){if(n>max-out.size())return false;out.insert(out.end(),p,p+n);return true;});
@@ -4423,14 +4424,14 @@ index 0000000..ec28ffa
 +    std::string text(raw.begin(),raw.end());
 +    if(!parse(text,m,false)){report("Manifestformat oder Ziel ungültig.");detail("Manifest abgelehnt");return Unavailable;}
 +    if(!validKey(trusted,&text,&sig)){report("Signatur ungültig. Update blockiert.");detail("ECDSA-Signatur ungültig");return Unavailable;}
-+    if((src==Stable&&m.channel!="stable")||(src==Beta&&m.channel!="beta")){report("Release-Kanal stimmt nicht überein.");detail("Signierter Kanal passt nicht");return Unavailable;}
++    if(m.channel!="stable"){report("Release-Kanal stimmt nicht überein.");detail("Signierter Kanal passt nicht");return Unavailable;}
 +    if(!newer(m.version)){report("Keine neuere Version verfügbar.");detail("Signierte Version "+m.version+" ist nicht neuer");return UpToDate;}
 +    detail("Signatur OK: "+m.version+" / "+m.channel);
 +    return Available;
 +}
 +bool pending() {esp_ota_img_states_t state;return esp_ota_get_state_partition(esp_ota_get_running_partition(),&state)==ESP_OK&&state==ESP_OTA_IMG_PENDING_VERIFY;}
 +void runInstall(Candidate c) {
-+    if(pending()){report("Zuerst das laufende Update bestätigen oder zurückrollen.");return;}
++    if(pending()){report("Bitte das aktuelle Update erst bestätigen.");return;}
 +    Manifest m;
 +    if(getManifest(c.source,m)!=Available)return;
 +    if(m.raw!=c.m.raw){report("Angebot geändert. Bitte neu prüfen.");return;}
@@ -4454,7 +4455,7 @@ index 0000000..ec28ffa
 +    if(saved){saved=p.putString("testchan",m.channel.c_str())==m.channel.size();p.end();}
 +    if(!saved){report("Teststart-Status nicht gespeichert. Kein Slotwechsel.");return;}
 +    if(esp_ota_set_boot_partition(target)!=ESP_OK){report("Bootslot konnte nicht gesetzt werden.");return;}
-+    report("Signatur und Image geprüft. Neustart ...");vTaskDelay(pdMS_TO_TICKS(1600));esp_restart();
++    report("Update installiert. Neustart ...");vTaskDelay(pdMS_TO_TICKS(1600));esp_restart();
 +}
 +void worker(void *arg) {
 +    auto cmd=static_cast<Command>((uintptr_t)arg);
@@ -4471,11 +4472,8 @@ index 0000000..ec28ffa
 +    }else if(cmd==Rollback){
 +        if(pending())esp_ota_mark_app_invalid_rollback_and_reboot();
 +        report("Rollback nicht verfügbar.");
-+    }else if(cmd==ToggleAuto){
-+        Preferences p;bool ok=p.begin("ph-ota",false);bool next=!autoEnabled;if(ok){ok=p.putBool("autocheck",next)==1;p.end();}
-+        if(ok){autoEnabled=next;initialCheckDone=false;}report(ok?(next?"Automatische Stable-Prüfung: AN":"Automatische Stable-Prüfung: AUS"):"Speichern fehlgeschlagen.");
 +    }else{
-+        Source src=(cmd==AutoCheck||cmd==CheckStable)?Stable:cmd==CheckBeta?Beta:SD;Manifest m;
++        Source src=cmd==CheckSD?SD:Stable;Manifest m;
 +        {std::lock_guard<std::mutex> l(guard);if(cmd!=AutoCheck)candidate.valid=false;}
 +        auto result=getManifest(src,m);
 +        {std::lock_guard<std::mutex> l(guard);
@@ -4483,7 +4481,7 @@ index 0000000..ec28ffa
 +            if(cmd!=AutoCheck&&result==Available)candidate={m,src,true};
 +        }
 +        if(src==Stable&&result!=Unavailable)initialCheckDone=true;
-+        if(result==Available)report("Signiert: "+m.version+" ("+m.channel+"). Bereit zur Installation.");
++        if(result==Available)report("Update "+m.version+" verfügbar. Jetzt installieren?");
 +    }
 +    busy=false;vTaskDelete(nullptr);
 +}
@@ -4507,7 +4505,7 @@ index 0000000..ec28ffa
 +    if(busy)return;
 +    if(cmd==Close){dismiss();return;}
 +    if(!user()){report("Gerät gesperrt.");return;}
-+    if((adminPanel||cmd==CheckBeta||cmd==CheckSD||cmd==Trust||cmd==ToggleAuto||cmd==Diagnose)&&!admin()){report("Admin gesperrt.");return;}
++    if((adminPanel||cmd==CheckSD||cmd==Trust||cmd==Diagnose)&&!admin()){report("Admin gesperrt.");return;}
 +    if((cmd==Accept||cmd==Rollback)&&!otaPolicy::canConfirm(user(),admin(),testNeedsAdmin)){report("Teststart muss ein Admin bestätigen.");return;}
 +    if(cmd==Install){
 +        Candidate c;{std::lock_guard<std::mutex> l(guard);c=candidate;}
@@ -4521,68 +4519,78 @@ index 0000000..ec28ffa
 +    bool online=connected();
 +    if(online&&!wasOnline){attempts=0;lastAuto=0;}wasOnline=online;
 +    bool testBoot=pending();
-+    if(otaPolicy::shouldCheck(panel!=nullptr,busy,testBoot,online,autoEnabled,keyPresent,initialCheckDone,attempts,lv_tick_elaps(bootTick),lv_tick_elaps(lastAuto),!lastAuto)){
++    if(otaPolicy::shouldCheck(panel!=nullptr,busy,testBoot,online,true,keyPresent,initialCheckDone,attempts,lv_tick_elaps(bootTick),lv_tick_elaps(lastAuto),!lastAuto)){
 +        lastAuto=lv_tick_get();++attempts;start(AutoCheck);
 +    }
 +    std::string s;Candidate stable,chosen;{std::lock_guard<std::mutex> l(guard);s=status;stable=stableCandidate;chosen=candidate;}
 +    if(homeButton){
 +        bool show=stable.valid||testBoot;
 +        lv_obj_set_hidden(homeButton,!show);
-+        if(show){std::string t=testBoot?"UPDATE: TESTSTART":("UPDATE "+stable.m.version+" VERFÜGBAR");setButtonText(homeButton,t.c_str());}
++        if(show){std::string t=testBoot?"UPDATE BESTÄTIGEN":("UPDATE "+stable.m.version+" VERFÜGBAR");setButtonText(homeButton,t.c_str());}
 +    }
-+    if(!panel)return;
++    if(!panel){
++        if(!busy&&user()&&homeAllowed&&homeAllowed()&&lv_tick_elaps(bootTick)>=10000){
++            if(testBoot&&!pendingPromptShown&&otaPolicy::canConfirm(user(),admin(),testNeedsAdmin)){
++                pendingPromptShown=true;openUpdater(false);
++            }else if(!testBoot&&stable.valid&&stable.m.version!=notifiedVersion){
++                notifiedVersion=stable.m.version;openUpdater(false);
++            }
++        }
++        return;
++    }
++    if(panelWasPending&&!testBoot&&!busy){dismiss();return;}
++    if(!adminPanel&&stable.valid)notifiedVersion=stable.m.version;
 +    lv_label_set_text(statusLabel,s.c_str());
 +    for(auto &entry:buttons){
 +        auto cmd=entry.first;auto *b=entry.second;
-+        bool disabled=busy||(cmd==Install&&(!chosen.valid||testBoot))||((cmd==Accept||cmd==Rollback)&&(!testBoot||!otaPolicy::canConfirm(user(),admin(),testNeedsAdmin)))||(cmd==Trust&&keyPresent)||((cmd==CheckStable||cmd==CheckBeta)&&!online);
-+        if(cmd==ToggleAuto)setButtonText(b,autoEnabled?"AUTO-PRÜFUNG: AN":"AUTO-PRÜFUNG: AUS");
++        bool disabled=busy||(cmd==Install&&(!chosen.valid||testBoot))||((cmd==Accept||cmd==Rollback)&&(!testBoot||!otaPolicy::canConfirm(user(),admin(),testNeedsAdmin)))||(cmd==Trust&&keyPresent)||(cmd==CheckStable&&!online);
 +        if(cmd==Trust)setButtonText(b,keyPresent?"SCHLÜSSEL HINTERLEGT":"SCHLÜSSEL SD (LANG)");
 +        if(disabled)lv_obj_add_state(b,LV_STATE_DISABLED);else lv_obj_remove_state(b,LV_STATE_DISABLED);
 +    }
 +}
 +}
-+void beginUpdater(IStorage *storage,std::function<bool()> adminAuth,std::function<bool()> userAuth,lv_obj_t *home) {
++void beginUpdater(IStorage *storage,std::function<bool()> adminAuth,std::function<bool()> userAuth,lv_obj_t *home,std::function<bool()> homeAuth) {
 +    if(ticker)return;
-+    volume=storage;adminAllowed=std::move(adminAuth);userAllowed=std::move(userAuth);homeButton=home;
-+    keyPresent=!key().empty();Preferences p;if(p.begin("ph-ota",true)){autoEnabled=p.getBool("autocheck",true);testNeedsAdmin=p.getString("testchan","")!="stable";p.end();}
++    volume=storage;adminAllowed=std::move(adminAuth);userAllowed=std::move(userAuth);homeButton=home;homeAllowed=std::move(homeAuth);
++    keyPresent=!key().empty();Preferences p;if(p.begin("ph-ota",true)){testNeedsAdmin=p.getString("testchan","")!="stable";p.end();}
 +    bootTick=lv_tick_get();ticker=lv_timer_create(tick,1000,nullptr);tick(nullptr);
 +}
 +void openUpdater(bool technical) {
 +    if(panel||busy||!user()||(technical&&!admin()))return;
-+    adminPanel=technical;
++    adminPanel=technical;panelWasPending=pending();
 +    {std::lock_guard<std::mutex> l(guard);candidate=stableCandidate;}
-+    if(pending())report(testNeedsAdmin?"TESTSTART: Admin muss dieses Update prüfen und bestätigen.":"TESTSTART: Funk und Bedienung prüfen. Bestätigen oder Rollback.");
++    if(pending()){pendingPromptShown=true;report(testNeedsAdmin?"Vorheriges Update: Admin muss bestätigen.":"Update installiert! Funktioniert dein Gerät?");}
 +    else {Candidate c;{std::lock_guard<std::mutex> l(guard);c=candidate;}
-+        report(c.valid?"Update "+c.m.version+" verfügbar. Installieren?":keyPresent?"Kein neues Stable-Update bekannt.":"Admin muss Updateschlüssel hinterlegen.");}
++        if(c.valid)notifiedVersion=c.m.version;
++        report(c.valid?"Update "+c.m.version+" verfügbar. Jetzt installieren?":!keyPresent?"Update noch nicht eingerichtet. Bitte Admin fragen.":!connected()?"Bitte WLAN einschalten.":"Nach neuen Updates suchen.");}
 +    panel=lv_obj_create(lv_layer_top());lv_obj_set_size(panel,308,232);lv_obj_center(panel);
 +    lv_obj_set_style_bg_color(panel,lv_color_black(),0);lv_obj_set_style_bg_opa(panel,LV_OPA_COVER,0);lv_obj_set_style_border_color(panel,lv_color_hex(0x2cff05),0);lv_obj_set_style_border_width(panel,2,0);
 +    lv_obj_set_style_pad_all(panel,5,0);lv_obj_set_style_pad_row(panel,3,0);
 +    lv_obj_set_flex_flow(panel,LV_FLEX_FLOW_COLUMN);lv_obj_set_scroll_dir(panel,LV_DIR_VER);
-+    auto *title=lv_label_create(panel);lv_label_set_text(title,technical?"PHANTOM | ADMIN 3.0.0":"PHANTOM | UPDATE 3.0.0");lv_obj_set_style_text_color(title,lv_color_hex(0x2cff05),0);lv_obj_set_style_text_font(title,&ui_font_montserrat_16,0);
++    auto *title=lv_label_create(panel);lv_label_set_text(title,technical?"UPDATE | ADMIN 3.0.1":"SOFTWARE-UPDATE | 3.0.1");lv_obj_set_style_text_color(title,lv_color_hex(0x2cff05),0);lv_obj_set_style_text_font(title,&ui_font_montserrat_16,0);
 +    statusLabel=lv_label_create(panel);lv_obj_set_width(statusLabel,lv_pct(100));lv_label_set_long_mode(statusLabel,LV_LABEL_LONG_WRAP);lv_obj_set_style_text_color(statusLabel,lv_color_white(),0);lv_obj_set_style_text_font(statusLabel,&ui_font_montserrat_14,0);
 +    updateGroup=lv_group_create();
 +    for(auto *d=lv_indev_get_next(nullptr);d;d=lv_indev_get_next(d)){if(lv_indev_get_type(d)==LV_INDEV_TYPE_KEYPAD||lv_indev_get_type(d)==LV_INDEV_TYPE_ENCODER){previousGroups.emplace_back(d,lv_indev_get_group(d));lv_indev_set_group(d,updateGroup);}}
 +    auto add=[&](Command cmd,const char *name,bool hold=false){
-+        auto *b=lv_button_create(panel);lv_obj_set_size(b,lv_pct(100),28);lv_obj_set_style_bg_color(b,lv_color_hex(cmd==Install?0x2cff05:0x171717),0);lv_obj_set_style_border_color(b,lv_color_hex(0x2cff05),0);lv_obj_set_style_border_width(b,1,0);
++        auto *b=lv_button_create(panel);lv_obj_set_size(b,lv_pct(100),34);lv_obj_set_style_bg_color(b,lv_color_hex(cmd==Install?0x2cff05:0x171717),0);lv_obj_set_style_border_color(b,lv_color_hex(0x2cff05),0);lv_obj_set_style_border_width(b,1,0);
 +        auto *l=lv_label_create(b);lv_label_set_text(l,name);lv_obj_set_style_text_color(l,cmd==Install?lv_color_black():lv_color_white(),0);lv_obj_set_style_text_font(l,&ui_font_montserrat_14,0);lv_obj_center(l);lv_group_add_obj(updateGroup,b);buttons.emplace_back(cmd,b);
 +        lv_obj_add_event_cb(b,action,hold?LV_EVENT_LONG_PRESSED:LV_EVENT_CLICKED,(void*)(uintptr_t)cmd);
 +    };
-+    if(pending()){add(Accept,"UPDATE BESTÄTIGEN");add(Rollback,"ROLLBACK (LANG)",true);}
++    if(pending()){add(Accept,"JA, ALLES OK");add(Rollback,"PROBLEM: ZURÜCK (LANG)",true);}
 +    else {
-+        add(CheckStable,"NORMALES UPDATE PRÜFEN");
-+        if(technical){add(CheckBeta,"BETA-UPDATE PRÜFEN");add(CheckSD,"SD PRÜFEN");}
-+        add(Install,technical?"INSTALLIEREN (LANG)":"JETZT AKTUALISIEREN",technical);
-+        if(technical){add(ToggleAuto,"AUTO-PRÜFUNG");add(Diagnose,"VERBINDUNGSDIAGNOSE");add(Trust,"SCHLÜSSEL SD (LANG)",true);}
++        add(Install,"JETZT INSTALLIEREN");
++        add(CheckStable,"UPDATE PRÜFEN");
++        if(technical){add(CheckSD,"SD PRÜFEN");add(Diagnose,"VERBINDUNGSDIAGNOSE");add(Trust,"SCHLÜSSEL SD (LANG)",true);}
 +    }
 +    add(Close,"SPÄTER / ZURÜCK");tick(nullptr);
 +}
 +}
 +#else
 +#include "graphics/view/TFT/PhantomUpdate.h"
-+namespace phantom {void beginUpdater(IStorage*,std::function<bool()>,std::function<bool()>,lv_obj_t*){} void openUpdater(bool){}}
++namespace phantom {void beginUpdater(IStorage*,std::function<bool()>,std::function<bool()>,lv_obj_t*,std::function<bool()>){} void openUpdater(bool){}}
 +#endif
 diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTView_320x240.cpp
-index 1e32a19..a599260 100644
+index 1e32a19..95e1c47 100644
 --- a/source/graphics/TFT/TFTView_320x240.cpp
 +++ b/source/graphics/TFT/TFTView_320x240.cpp
 @@ -1,3 +1,4 @@
@@ -4658,7 +4666,7 @@ index 1e32a19..a599260 100644
          lv_obj_set_hidden(objects.firmware_label, true);
      } else {
 -        lv_label_set_text(objects.firmware_label, firmware_version);
-+        lv_label_set_text_static(objects.firmware_label, "PHANTOM MESH 3.0.0");
++        lv_label_set_text_static(objects.firmware_label, "PHANTOM MESH 3.0.1");
      }
  
      time(&lastrun60);
@@ -4715,7 +4723,7 @@ index 1e32a19..a599260 100644
  
      screensInitialised = true;
 +#if defined(T_DECK) && defined(ARDUINO_ARCH_ESP32)
-+    phantom::beginUpdater(storage,[this](){return adminUnlocked&&!screenLocked;},[this](){return screensInitialised&&!screenLocked;},phantomDashboard.homeUpdate);
++    phantom::beginUpdater(storage,[this](){return adminUnlocked&&!screenLocked;},[this](){return screensInitialised&&!screenLocked;},phantomDashboard.homeUpdate,[this](){return activePanel==objects.home_panel&&activeSettings==eNone&&!screenLocked;});
 +#endif
      state = MeshtasticView::eInitDone;
      ILOG_DEBUG("TFTView_320x240 init done.");
@@ -4849,7 +4857,7 @@ index 1e32a19..a599260 100644
          return obj;
      };
  
-+    createLabel(objects.settings_about_panel, "PHANTOM MESH 3.0.0\nOTA EDITION\nPhilipp Herrmann\nUnofficial custom firmware");
++    createLabel(objects.settings_about_panel, "PHANTOM MESH 3.0.1\nOTA EDITION\nPhilipp Herrmann\nUnofficial custom firmware");
      char fw[128];
      snprintf(fw, sizeof(fw), ABOUT_FIRMWARE_TEXT, firmware_version);
      createLabel(objects.settings_about_panel, fw);

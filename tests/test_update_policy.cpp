@@ -27,5 +27,5 @@ int main(){
     assert(!shouldCheck(false,false,false,true,true,true,false,3,10000,0,true));
     assert(!shouldCheck(false,false,false,true,true,true,false,1,10000,299999,false));
     assert(shouldCheck(false,false,false,true,true,true,false,1,310000,300000,false));
-    puts("PASS: Stable-Installation für Benutzer, Beta/SD/Admin-Sperre, Teststart-Rechte und automatische Prüfung mit Zeitlimit");
+    puts("PASS: Stable-Installation für Benutzer, SD/Admin-Sperre, Teststart-Rechte und automatische Prüfung mit Zeitlimit");
 }
