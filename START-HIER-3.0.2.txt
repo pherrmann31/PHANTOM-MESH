@@ -1,0 +1,76 @@
+PHANTOM MESH 3.0.2 | Philipp Herrmann
+Einmalige Einrichtung – danach nur noch GitHub Desktop
+
+WICHTIG: Dein bisheriger öffentlicher Schlüssel ist bereits eingebaut und
+release-public.pem liegt im Projekt. Die hochgeladene 3.0.1-Signatur wurde
+mit genau diesem Schlüssel erfolgreich geprüft. Kein neuer Schlüssel!
+Der private Schlüssel bleibt in %USERPROFILE%\PHANTOM-MESH-Keys\private.pem.
+Niemals den Schlüssel oder das Passwort in Chat, Git oder eine SD kopieren.
+GitHub Actions nutzt künftig eine geschützte Kopie als Actions Secret.
+Dadurch vertraust du auch dem GitHub-Konto und den Workflows in main.
+
+A. EINMALIG (Windows)
+1. ZIP entpacken, Inhalte von PHANTOM-MESH in das bestehende Repository
+   Dokumente\GitHub\PHANTOM-MESH kopieren, ersetzen. .git behalten.
+2. GitHub CLI installieren, falls noch nicht vorhanden:
+   PowerShell öffnen und eingeben:
+     winget install --id GitHub.cli -e
+   PowerShell schließen. Python ist bereits eingerichtet (wie bei 3.0.1).
+3. Im Projektordner GITHUB-EINMALIG-EINRICHTEN.cmd doppelklicken.
+   Falls GitHub-Anmeldung nötig: mit pherrmann31 im Browser anmelden und
+   nur die offizielle GitHub CLI autorisieren. Zurück zum Skript.
+   "JA" eingeben. Dein bisheriges Schlüsselpasswort lokal eingeben.
+   Das Skript überprüft das Paar und hinterlegt PHANTOM_SIGNING_KEY_B64
+   als Actions Secret über die GitHub CLI; es druckt den Schlüssel nicht.
+   Bei abweichendem Schlüssel oder fehlender Datei bricht es ab.
+4. GitHub Desktop: Changes prüfen. release-public.pem ist ausdrücklich
+   öffentlich und darf ins Repo. KEINE private.pem, .key oder Passwörter.
+   Summary: PHANTOM MESH 3.0.2 - Auto Update
+   Commit to main, Push origin.
+5. GitHub > Actions: "PHANTOM MESH - LCD build and release" prüfen.
+   Build und release müssen grün sein. GitHub erstellt v3.0.2 als normalen
+   Latest-Release automatisch, mit PMU und 3 Altdateien. Ein bereits
+   veröffentlichtes v3.0.2 wird nicht überschrieben; nur höhere VERSION
+   wird neu veröffentlicht. Bei fehlgeschlagenem Entwurf Status prüfen,
+   unvollständiges Draft manuell entfernen und Workflow erneut ausführen.
+   Falls Actions keine Release-Schreibrechte hat: Repo-Einstellungen /
+   Actions / General prüfen (Workflow fordert Contents write nur im Releasejob).
+   Private Schlüssel oder Secret-Werte nie in Logs/Issues teilen.
+
+B. EINMALIGER WECHSEL AM ALTEN T-DECK (2.9.5/3.0.0/3.0.1)
+1. Vor dem Wechsel das laufende Update bestätigen, falls noch ausstehend.
+2. Auf einem Testgerät: WLAN verbinden, Update prüfen, installieren.
+   Alte Geräte brauchen weiterhin die 3 Altdateien (GitHub Actions erstellt sie).
+   Falls WLAN-OTA nicht geht, die drei Dateien aus demselben v3.0.2-Release
+   direkt in /phantom-ota/ auf SD legen und alle alten Dateien ersetzen:
+     PHANTOM-MESH-TDeck-OTA.bin
+     phantom.manifest
+     phantom.sig
+   Nicht das lokal mitgelieferte unsignierte dist-BIN mit den Dateien aus
+   GitHub mischen! Admin > System > Firmware-Update > SD PRÜFEN.
+3. Nach Reboot Funk und Bedienung testen und "JA, ALLES OK" drücken.
+   Falls ein älterer Installationsweg als Admin bestätigt werden muss, einmal
+   im Adminmodus bestätigen. Bei Problemen "PROBLEM: ZURÜCK (LANG)" nutzen.
+   Kein Factory-Flash, wenn OTA funktioniert. Hardware-Rollback setzt einen
+   passenden Bootloader voraus.
+
+C. AB PHANTOM MESH 3.0.2
+- Home meldet nach Neustart bei WLAN ein neueres signiertes Update.
+- "JETZT INSTALLIEREN" oder "SPÄTER / ZURÜCK"; jederzeit Einstellungen /
+  Firmware-Update / UPDATE PRÜFEN. Keine Schlüsselverwaltung, keine Beta.
+- SD: Nur PHANTOM-MESH-UPDATE.pmu aus einem neueren Release nach
+  /phantom-ota/ kopieren. Eine vorhandene PMU hat Vorrang. Alte Dreier-Dateien
+  werden nur geprüft, wenn die PMU fehlt. Ungültige PMU niemals umgehen.
+- Signatur, Ziel, Version, Länge, SHA256 und ESP-Image werden geprüft.
+- Für eine spätere Version z.B. 3.0.3: Quellcode ändern, VERSION erhöhen,
+  Commit und Push. Die Firmware-Version wird aus VERSION erzeugt; Actions
+  baut und signiert. Keine neue Schlüssel-Einrichtung.
+- Test vor Verteilung an die Familie: WLAN-OTA mit tatsächlich neuer
+  Version, danach Nachrichten/Funk/GPS/Karte sowie Rollback testen.
+  Keine automatische Installation, keine Abhängigkeit von Internet für LoRa.
+
+Sicherheit: Schütze GitHub-Konto mit 2FA, beschränke Schreibrechte auf main,
+prüfe Workflow-Änderungen und sichere den verschlüsselten lokalen Schlüssel
+offline. Ein kompromittierter Workflow mit Zugriff auf das Secret kann
+signierte Updates erzeugen. Das ist der Preis der automatischen Signierung.
+GitHub Actions wurde lokal vorbereitet; der Live-Lauf erfolgt bei dir.

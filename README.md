@@ -1,25 +1,24 @@
-# PHANTOM MESH 3.0.1 – Philipp Herrmann
+# PHANTOM MESH 3.0.2 – Philipp Herrmann
 
 Eigene, nicht offizielle Meshtastic-Firmware für **LILYGO T-Deck / T-Deck Plus mit LCD (ESP32-S3, 16 MB Flash)**.
-Das Mesh-Protokoll basiert unverändert auf Meshtastic 2.8.4 / Firmware-Commit 518d1da; deshalb kann in der Meshtastic-App oder in Image-Metadaten weiterhin 2.8.4 erscheinen. PHANTOM-Firmware-Version: 3.0.1.
+Das Mesh-Protokoll basiert unverändert auf Meshtastic 2.8.4 / Firmware-Commit 518d1da; deshalb kann in der Meshtastic-App oder in Image-Metadaten weiterhin 2.8.4 erscheinen. PHANTOM-Firmware-Version: 3.0.2.
 
-## Neu in 3.0.1
-- Nur noch ein Update-Kanal. Nach einem Neustart wird bei vorhandener WLAN-Verbindung und eingerichtetem Vertrauensschlüssel im Hintergrund nach einer neueren signierten Version gesucht.
-- Auf Home erscheint ein Update-Fenster mit „JETZT INSTALLIEREN“ und „SPÄTER / ZURÜCK“. Der Hinweis bleibt auf Home. Keine Unterbrechung einer offenen Chat-/SOS-Seite durch das automatische Fenster.
-- Auch Benutzer können jederzeit in Einstellungen → Firmware-Update prüfen und per kurzem Tastendruck installieren.
-- Nach dem Neustart „JA, ALLES OK“ bestätigen; bei Problemen gibt es den Rückweg zur vorherigen Firmware. Admin verwaltet einmalig den öffentlichen Schlüssel, Diagnose und SD-Notfallweg.
-- Das Windows-Werkzeug RELEASE-VORBEREITEN.cmd signiert ausschließlich normale Releases, ohne Kanalauswahl. Der private Schlüssel bleibt lokal.
-- Anleitung: START-HIER-3.0.1.txt. Hardwareprüfung am Testgerät erforderlich.
+## Neu in 3.0.2
+- Der vorhandene, durch die signierte 3.0.1 bestätigte öffentliche Prüfschlüssel ist als release-public.pem im Projekt enthalten und wird beim Build fest eingebettet. Keine manuelle Schlüsselverwaltung am T-Deck.
+- Ein PMU-Paket enthält den unveränderten signed-manifest-V1-Kopf, ECDSA-Signatur und App-Image. Für die Updatesuche wird nur der 536-Byte-Präfix gelesen; bei Installation wird der Header erneut geprüft und die App gestreamt. Altformat nur bei fehlender PMU, nie bei ungültiger PMU.
+- GitHub Actions veröffentlicht neue Versionsnummern auf main automatisch: erst Build und Tests, dann separater Signierjob mit Secret, Release als Entwurf, vollständige Assets prüfen, dann Latest. Für Altgeräte zusätzlich die drei bisherigen Dateien.
+- Normaler Benutzer kann jederzeit Update prüfen/installieren. Auto-Popup nur auf Home; Admin behält SD und Diagnose. Vor einer Verteilung an Familie Hardwareprüfung durchführen.
+- Einmalige Einrichtung: START-HIER-3.0.2.txt. VERSION steuert die im Firmware-Build eingebettete Versionsnummer.
 
 ## Aus 2.9.4 übernommen
 - Chat: Uhr (wartet), Häkchen (im Mesh gehört), zwei Häkchen (Direkt-ACK bzw. Lesebestätigung), Warnsymbol (Fehler); grüner Rahmen bei expliziter Lesebestätigung, roter bei Fehler, weißer Rahmen bei Funk-ACK. Text wird unverändert angezeigt, auch # und Umlaute. Admin sieht Zeit, bekannte Hops, Signalwerte und ID, Benutzer keine technischen Details. Nur PHANTOM-Geräte mit der Lesefunktion können gelesen explizit bestätigen; Funk-ACK ist keine Lesebestätigung. Ein Kanal-ACK belegt nicht die Zustellung an alle Mitglieder.
 - Dialoge: zentrierte, scrollbare Fenster; Neustart/Abbrechen getrennt, längere Meldungen umbrochen.
 - Karte: Raster-PMTiles-Header prüfen; im Offline-Modus Archiv-Zoomgrenzen übernehmen und bei Auswahl/Start auf aktuelles GPS im Archiv oder Archiv-Zentrum springen. Die Archivmitte ist **kein** GPS-Fix. Admin-Diagnose zeigt SD, Stile und erkannte Rasterarchive. XYZ-PNG bleibt möglich, dort den Ausschnitt manuell wählen. Online-URL-Einstellungen bleiben.
-- Admin → System → Firmware-Update: manuelle Prüfung, SD; Signatur-Pinning, Versions-/Ziel-/Kanal-/Längenprüfung, HTTPS-Zertifikatprüfung, SHA-256, inaktiver OTA-Slot, abschließende ESP-Imageprüfung und Teststart. Der zuletzt verwendete Benutzer-/Adminmodus und bisherige Funktionen bleiben.
-- Kein automatischer Download oder Update; keine privaten Schlüssel oder Passwörter im Quellcode.
+- Admin → System → Firmware-Update: manuelle Prüfung, SD; Fest eingebetteter Prüfschlüssel, Versions-/Ziel-/Kanal-/Längenprüfung, HTTPS-Zertifikatprüfung, SHA-256, inaktiver OTA-Slot, abschließende ESP-Imageprüfung und Teststart. Der zuletzt verwendete Benutzer-/Adminmodus und bisherige Funktionen bleiben.
+- Kein automatischer Firmware-Download und keine automatische Installation am Gerät; keine privaten Schlüssel oder Passwörter im Quellcode.
 
 ## 1. USB-Alternative (nur bei passender App0-Installation)
-Sichert Konfiguration, Kanäle und SD-Daten. Gerät laden. Nur LCD-Modelle mit 16 MB. Für Geräte mit einer unveränderten App0-Belegung (nach einem OTA-Slotwechsel NICHT voraussetzen!): im [Meshtastic Web Flasher](https://flasher.meshtastic.org/) T-Deck (Touch/LCD) wählen, lokale USB-update.bin laden, kein Full Erase. Falls der Flasher keine eigene Datei anbietet, nicht versehentlich die Standardfirmware flashen; alternative USB-Anleitung im Flashpaket.
+Sichert Konfiguration, Kanäle und SD-Daten. Gerät laden. Nur LCD-Modelle mit 16 MB. Für Geräte mit einer unveränderten App0-Belegung (nach einem OTA-Slotwechsel NICHT voraussetzen!): im [Meshtastic Web Flasher](https://flasher.meshtastic.org/) T-Deck (Touch/LCD) wählen, lokale USB-update.bin laden, kein Full Erase. Falls der Flasher keine eigene Datei anbietet, nicht versehentlich die Standardfirmware flashen; alternative USB-Wiederherstellung nur mit passender Slot-/Bootloaderprüfung.
 Die USB-factory.bin enthält Bootloader @0x0, Partitionen @0x8000, App @0x10000, und aufgefüllte Zwischenbereiche. Nur für Wiederherstellung/Erstinstallation; **kann Einstellungen löschen**. Nie als OTA-Datei verwenden.
 Vor Einsatz als Familien-Notfallkommunikation: ein Testgerät vollständig prüfen; ein zweites Gerät und eine funktionierende Alternative bereithalten. Nicht allein auf dieses Projekt verlassen. Keine Hardwareprüfung in dieser Build-Umgebung.
 
@@ -37,26 +36,20 @@ Admin → GPS/Karte → SD-Karte neu einlesen → Kartenstil wählen → NUR OFF
 1. ZIP entpacken; der Ordner mit README-DE.md, setup.py, patches/, VERSION und .github/ ist das Projekt. Git und Python 3.12 installieren.
 2. In diesem Ordner ein Terminal öffnen, `git init -b main` ausführen. GitHub Desktop → File → Add local repository → diesen Ordner. Alle Änderungen zum initialen Commit auswählen.
 3. Publish repository → Name `PHANTOM-MESH`, Benutzer `pherrmann31`. Für den Geräte-Download muss das Release-Repository öffentlich erreichbar sein. Keine private Konfiguration, privaten Karten oder Schlüssel hochladen.
-4. Commit/Push. Actions → PHANTOM MESH - LCD build → Run workflow (oder Push auf main). Es werden die exakt festgelegten öffentlichen Upstream-Commits geladen, Patches angewendet, kompiliert und Images geprüft. Kein automatischer Release. Die Build-Artefakte müssen heruntergeladen und bewusst freigegeben werden.
+4. Commit/Push. Actions → PHANTOM MESH - LCD build → Run workflow (oder Push auf main). Es werden die exakt festgelegten öffentlichen Upstream-Commits geladen, Patches angewendet, kompiliert und Images geprüft. Nur der main-Releasejob signiert und veröffentlicht nach erfolgreichem Build; PR-Builds haben kein Signing-Secret.
 5. Lokal alternativ:
 ```sh
 python -m pip install platformio==6.2.0 cryptography
 python setup.py --build
-python tools/release.py collect --build checkout/firmware/.pio/build/t-deck-tft --out dist --version 3.0.1
-python tests/test_release.py dist/PHANTOM-MESH-TDeck-OTA.bin checkout/firmware/.pio/build/t-deck-tft/partitions.bin 3.0.1
+python tools/release.py collect --build checkout/firmware/.pio/build/t-deck-tft --out dist --version 3.0.2
+python tests/test_release.py dist/PHANTOM-MESH-TDeck-OTA.bin checkout/firmware/.pio/build/t-deck-tft/partitions.bin 3.0.2
 ```
 Die Quellen sind als kumulative Git-Patches mit gepinnten Upstream-Commits enthalten; es handelt sich nicht um ein bereits ausgechecktes vollständiges SDK. setup.py lädt die Originalquellen, Submodule und den Toolchain-Abhängigkeiten. Lizenztexte und Autorenhinweise bleiben erhalten. HISTORIE-2.9.3.md enthält ältere Details, nicht den aktuellen Prüfstatus. Actions wurden lokal vorbereitet, nicht auf GitHub ausgeführt.
 
-## 4. Einmalig eigenen Release-Schlüssel erzeugen
-Auf vertrauenswürdigem PC, **außerhalb** des Repo-Ordners:
-```sh
-python -m pip install cryptography
-python tools/release.py keygen --out-dir ../PHANTOM-PRIVAT
-```
-Wähle ein starkes Passwort und sichere den verschlüsselten private.pem und das Passwort separat. NIEMALS private.pem, Passwort oder GitHub-Token in GitHub/Actions/Chat/SD hinterlegen. Nur public.pem auf eine eigene vertrauenswürdige SD nach /phantom-ota/public.pem kopieren. T-Deck: Admin → System → Firmware-Update → SCHLÜSSEL SD lange drücken. Schlüssel wird einmalig in NVS gespeichert. Entferne anschließend public.pem von der SD. Es gibt keinen automatischen Schlüsselwechsel; Verlust des privaten Schlüssels erfordert kontrollierte Neuinitialisierung/Neuflash mit Sicherung. Kein Secure Boot oder hardware-erzwungenes Anti-Rollback; physischer Zugriff / manipulierte Erstinstallation liegt außerhalb des Schutzmodells.
-
-## 5. GitHub-Updates
-Siehe START-HIER-3.0.1.txt. RELEASE-VORBEREITEN.cmd verwendet den vorhandenen lokalen Schlüssel und erstellt die drei signierten Release-Dateien. Normaler GitHub-Release mit Tag v3.0.1, Latest, kein Pre-release. Keine automatische Veröffentlichung durch CI; ein Push allein genügt nicht. Manifest und Signatur bleiben mit 3.0.0 kompatibel.
+## 4. Einmalige Einrichtung von GitHub Actions
+GITHUB-EINMALIG-EINRICHTEN.cmd übernimmt vorhandenen lokalen Schlüssel über die offizielle GitHub CLI als Actions Secret PHANTOM_SIGNING_KEY_B64. Der öffentliche Schlüssel release-public.pem ist im Repository enthalten und darf veröffentlicht werden. Keine private Schlüsseldatei oder Passwort in Repository, SD oder Logs speichern. Nie einen neuen Schlüssel erzeugen, wenn Geräte den alten bereits vertrauen. GitHub-Konto und main schützen, da jeder Workflow mit Secret-Zugriff Releases signieren könnte.
+## 5. Updates
+START-HIER-3.0.2.txt erklärt Einrichtung und Migration. GitHub Actions erzeugt PMU und drei Altdateien, nutzt genau den öffentlichen Schlüssel im Image, veröffentlicht nur neue Versionen, und schreibt nie ein bestehendes Release um. Nach dem Wechsel genügt VERSION erhöhen und Push. SD: nur die PMU aus dem Release nach /phantom-ota/; Altformat bleibt bei fehlender PMU verfügbar. Der lokal beiliegende Build ist unsigned und darf nicht mit GitHub-Manifestdateien gemischt werden.
 
 ## 6. Rollback und Abnahme
 App0: 0x10000–0x64ffff; App1: 0x650000–0xc8ffff. Beide 0x640000 = 6.553.600 Byte. OTADATA 0xe000 (8 KiB), NVS 0x9000. Update schreibt ausschließlich in den anderen App-Slot, erst bei gültigem Image und SHA-256 wechselt die Bootpartition.

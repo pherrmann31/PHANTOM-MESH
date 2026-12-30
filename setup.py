@@ -4,6 +4,7 @@ import argparse
 import shutil
 import subprocess as sp
 import sys
+from tools.release_config import generate
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -62,6 +63,7 @@ def main():
     run('git', 'submodule', 'update', '--init', '--recursive', '--depth', '1', cwd=fw)
     apply(ui, ROOT / 'patches' / 'device-ui.patch')
     apply(fw, ROOT / 'patches' / 'firmware.patch')
+    generate(ROOT / "release-public.pem",(ROOT / "VERSION").read_text().strip(),ui / "source/graphics/TFT/PhantomReleaseConfig.h")
     print(f'PHANTOM MESH: {fw}\nBuildziel: t-deck-tft (LCD T-Deck und Plus)')
     if args.build:
         run(sys.executable, '-m', 'platformio', 'run', '-e', 't-deck-tft', cwd=fw)

@@ -1,24 +1,28 @@
-name: PHANTOM MESH - LCD build
+name: PHANTOM MESH - LCD build and release
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    tags: ['v*']
   pull_request:
 permissions:
   contents: read
+concurrency:
+  group: phantom-mesh-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Install build tools
         run: python -m pip install platformio==6.2.0 cryptography
-      - name: Compile pinned upstream with PHANTOM patches
+      - name: Compile pinned upstream with PHANTOM patches and public key
         run: |
           set -o pipefail
           python setup.py --build 2>&1 | tee build.log
@@ -28,17 +32,57 @@ jobs:
           VERSION=$(cat VERSION)
           python tools/release.py collect --build checkout/firmware/.pio/build/t-deck-tft --out dist --version "$VERSION"
           python tests/test_release.py dist/PHANTOM-MESH-TDeck-OTA.bin checkout/firmware/.pio/build/t-deck-tft/partitions.bin "$VERSION" | tee tests.log
-          python tests/test_manifest_parser.py checkout/device-ui/source/graphics/TFT/PhantomUpdate.cpp | tee -a tests.log
+          python tests/test_manifest_parser.py checkout/device-ui/source/graphics/TFT/PhantomUpdate.cpp "$VERSION" | tee -a tests.log
           g++ -std=c++17 -Icheckout/device-ui/include tests/test_update_policy.cpp -o test-update-policy
           ./test-update-policy | tee -a tests.log
-          python tests/test_prepare_release.py dist/PHANTOM-MESH-TDeck-OTA.bin | tee -a tests.log
+          python tests/test_package_header.py checkout/device-ui/source/graphics/TFT/PhantomUpdate.cpp "$VERSION" | tee -a tests.log
+          python tests/test_pmu.py dist/PHANTOM-MESH-TDeck-OTA.bin release-public.pem "$VERSION" | tee -a tests.log
+          python tests/test_publish.py | tee -a tests.log
+          python tests/test_key_setup.py | tee -a tests.log
       - uses: actions/upload-artifact@v4
         with:
-          name: phantom-mesh-unsigned-build
+          name: phantom-mesh-verified-build
           path: |
             dist/
             build.log
             tests.log
           if-no-files-found: error
-# Intentionally no publish/sign job. Only the maintainer's offline key can
-# authorize a release. A PR or CI compromise cannot mint trusted updates.
+  release:
+    if: github.repository == 'pherrmann31/PHANTOM-MESH' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check if new version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(cat VERSION)
+          RESULT=$(python tools/publish_release.py check "$VERSION")
+          echo "result=$RESULT" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.version.outputs.result == 'publish'
+        with:
+          name: phantom-mesh-verified-build
+          path: verified
+      - name: Install signing dependency
+        if: steps.version.outputs.result == 'publish'
+        run: python -m pip install cryptography
+      - name: Sign release with matching secret
+        if: steps.version.outputs.result == 'publish'
+        env:
+          PHANTOM_SIGNING_KEY_B64: ${{ secrets.PHANTOM_SIGNING_KEY_B64 }}
+        run: python tools/ci_release.py --bin verified/dist/PHANTOM-MESH-TDeck-OTA.bin --version "$(cat VERSION)" --public release-public.pem --out signed
+      - name: Publish verified assets as Latest
+        if: steps.version.outputs.result == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/publish_release.py publish "$(cat VERSION)" signed
