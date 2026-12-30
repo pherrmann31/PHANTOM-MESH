@@ -15,3 +15,5 @@ dist/
 signed/
 build.log
 tests.log
+release-package/
+*.pmu
