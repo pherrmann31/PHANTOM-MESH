@@ -1,27 +1,41 @@
-PHANTOM MESH 2.9.5 – OTA-Betatest
-Softwareseitig geprüfter Build-Kandidat, noch keine Hardwarefreigabe.
-Basis: PHANTOM MESH 2.9.4, Firmware 518d1da, Device-UI 71ec6f5.
-Ziel: t-deck-tft, ESP32-S3, 16 MB, gemeinsamer LCD-Build T-Deck/T-Deck Plus.
+PHANTOM MESH 3.0.0 – Stable/Beta Update-System
+Softwareseitig geprüfter Build-Kandidat; keine abschließende Hardwarefreigabe.
+Basis: PHANTOM 2.9.5; Firmware 518d1da; Device-UI 71ec6f5.
+Buildziel t-deck-tft, ESP32-S3 / 16 MB Flash / LCD T-Deck und Plus.
 
-PASS: Compiler/Linker, PlatformIO 6.2.0, Build 109,90 s.
-PASS: Home-Header „Benutzer: [Gerätename]“ im echten LVGL-Renderer,
-      Langname, Kurzname, unbenannter Fallback, langer Unicode-Name,
-      Header-Koordinaten, bestehende Dashboard-/Menü-/Umlaut- und Chat-Glyphen.
-PASS: App 4.257.152 Byte, Slot 6.553.600 Byte, ca. 65%; statisches RAM 139.832 Byte.
-PASS: ESPTool 5.4.0, ESP32-S3/16 MB, Prüfsumme und ESP-Image-SHA256 gültig.
-PASS: Partitions-MD5, App-Slots und Factory-Offsets überprüft.
-PASS: ECDSA P-256 Host-Signaturtest, abweichender Schlüssel,
-      Manipulation, falsches Ziel/Kanal, defektes Image, falsche Version.
-PASS: Tatsächlicher C++-Manifestparser: gleich/älter, falsches Ziel/Kanal,
-      Hashsyntax, zu grosse/kleine Länge und nicht-kanonische Bytes abgelehnt.
-PASS: Lokales Erstschlüssel-/Signaturwerkzeug mit temporärem Testschlüsselpaar,
-      Verifikation, Wiederverwendung, getrennte Ausgaben. Testschlüssel gelöscht.
-PASS: Kumulative Patches gegen beide lokalen Quellbäume rückwärts geprüft.
-      OTA-Kern und Partitionen gegenüber 2.9.4 unverändert, nur Versionsmarker.
-      Der Factory-Bootloader ist der in 2.9.4 statisch geprüfte Bootloader.
-OFFEN: Windows-CMD auf dem Benutzer-PC; echtes WLAN/TLS/OTA, Boot/Rollback,
-      Funk, GPS/BLE, SD-Karte, Display/Trackball/Tastatur auf echter Hardware.
-      GitHub Actions/Release nicht live ausgeführt oder veröffentlicht.
-      Keine Produktionssignatur; Benutzer generiert eigenen Schlüssel lokal.
-      Kein hardwarewirksamer Anti-Rollback/Secure Boot; unbekannter Bootloader
-      kann Rollback verhindern. Erst ein Testgerät prüfen.
+PASS: PlatformIO 6.2.0, finales Compiler-/Linkergebnis (106,04 s).
+PASS: ESP32-S3 Image 4.264.688 Byte, App-Slot 6.553.600 Byte (65,1%).
+      Statisches RAM 140.040/327.680 Byte (42,7%). ESPTool 5.4.0
+      bestätigt Image-Checksum und SHA256-Validierung.
+PASS: Partitions-MD5 und exakte App0-/App1-Größe, Factory-Offsets,
+      USB-Update/OTA-BIN sind bytegleich.
+PASS: Native C++-Richtlinientests: normale Installation nur aus Stable mit
+      gültigem signierten Stable-Kanal; Admin-Sperre für Beta/SD, Rechte für
+      Teststart, keine automatische Prüfung ohne WLAN/Schlüssel/Timer oder
+      während einer Installation, maximal 3 Versuche pro Verbindungsphase.
+PASS: Native LVGL Dashboard-Test inklusive Home-Hinweis, normalem Update-
+      Menüpunkt, verborgenem Admin-Update-Menü im Benutzermodus, UTF-8/Chat.
+      Vorschau verwendet simulierte Version 3.0.1, kein tatsächliches Release.
+PASS: Tatsächlicher C++ Manifestparser lehnt gleiche/ältere Versionen,
+      falsches Ziel/Kanal, nicht-kanonische Daten und falsche Länge ab.
+PASS: ECDSA P-256 Host-Signaturtests, beschädigte/manipulierte Images und
+      falsche Schlüssel abgelehnt.
+PASS: Release-Werkzeug erzeugt Stable/Beta getrennt und prüft Signaturen;
+      Testschlüsselpaar nur temporär; identischer öffentlicher Schlüssel,
+      kein privater Schlüssel in Ausgabe oder ZIP.
+PASS: Kumulative Source-Patches rückwärts gegen lokale Quellbäume geprüft.
+      OTA-Key-Preferences namespace ph-ota / pubkey bleibt unverändert.
+
+HTTPS überarbeitet: Open/Fetch-Headers/Read statt eventbasierter Body-Senke,
+grösserer TX-Puffer für lange signierte GitHub-Redirect-URLs, explizite
+HTTPS-Weiterleitungen, Vollständigkeitsprüfung, TLS-Zertifikatsbundle
+weiter aktiv, HTTP-/TLS-/SD-Diagnose. SDK-Quellcode bestätigt TX-Puffer-
+begrenzung der Request-Zeile. Die konkrete bisherige Fehlerursache auf dem
+Gerät ist noch nicht durch Hardware-Logs nachgewiesen.
+
+OFFEN: WLAN/TLS/Redirects auf dem echten Gerät, automatische Prüfung/
+Home-Hinweis im echten Gerätebetrieb, tatsächlicher Stable/Beta-Slotwechsel,
+Rollback und Funktionsregression auf T-Deck/Plus. Keine abgeschlossene
+Hardwarefreigabe. GitHub Actions nicht live ausgeführt. Lokaler privater
+Schlüssel des Betreibers muss den Release autorisieren. Der sichere
+erste Wechsel von 2.9.5 auf 3.0.0 nutzt den bereits funktionierenden SD-Weg.

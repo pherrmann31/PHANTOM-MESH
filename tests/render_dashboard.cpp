@@ -72,6 +72,18 @@ auto verifyPage=[&](A::Page pg,bool admin) {
     return true;
 };
 if(!verifyPage(A::SetupPage,false))return 24;
+if (lv_obj_is_hidden(dashboard.menuActions[A::UserFirmwareUpdate]) || !lv_obj_is_hidden(dashboard.menuActions[A::FirmwareUpdate])) return 78;
+if (!lv_obj_is_hidden(dashboard.homeUpdate)) return 79;
+lv_obj_set_hidden(dashboard.homeUpdate,false);
+lv_label_set_text(lv_obj_get_child(dashboard.homeUpdate,0),"UPDATE 3.0.1 VERFÜGBAR");
+lv_obj_update_layout(objects.main_screen);
+lv_area_t updateArea;lv_obj_get_coords(dashboard.homeUpdate,&updateArea);
+if(updateArea.x1<0||updateArea.x2>=W||updateArea.y1<24||updateArea.y2>=198)return 80;
+save("dashboard-preview/home_stable_update.ppm");
+lv_obj_set_hidden(dashboard.homeUpdate,true);
+lv_obj_update_layout(objects.main_screen);
+puts("PASS: Update-Hinweis auf Home, normaler Menüpunkt sichtbar und technischer Menüpunkt im Benutzer-Modus verborgen.");
+
 if(!lv_obj_is_hidden(dashboard.menuActions[A::BluetoothToggle]))return 65;
 for(int i=0;i<3;i++){
     char name[48];snprintf(name,sizeof(name),"TREFFPUNKT %d / KARTE",i+1);

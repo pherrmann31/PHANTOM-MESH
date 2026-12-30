@@ -28,6 +28,9 @@ jobs:
           python tools/release.py collect --build checkout/firmware/.pio/build/t-deck-tft --out dist --version "$VERSION"
           python tests/test_release.py dist/PHANTOM-MESH-TDeck-OTA.bin checkout/firmware/.pio/build/t-deck-tft/partitions.bin "$VERSION" | tee tests.log
           python tests/test_manifest_parser.py checkout/device-ui/source/graphics/TFT/PhantomUpdate.cpp | tee -a tests.log
+          g++ -std=c++17 -Icheckout/device-ui/include tests/test_update_policy.cpp -o test-update-policy
+          ./test-update-policy | tee -a tests.log
+          python tests/test_prepare_release.py dist/PHANTOM-MESH-TDeck-OTA.bin | tee -a tests.log
       - uses: actions/upload-artifact@v4
         with:
           name: phantom-mesh-unsigned-build

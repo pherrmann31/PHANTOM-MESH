@@ -1,4 +1,4 @@
-PHANTOM MESH 2.9.5 — Offline-Karte Fluorn-Winzeln + 30 km
+PHANTOM MESH 3.0.0 — Offline-Karte Fluorn-Winzeln + 30 km
 
 Öffentliches Gemeindezentrum: 48.29170 N, 8.49167 E
 Kartengrenzen für Auswahl (ca.):

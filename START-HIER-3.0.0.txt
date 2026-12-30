@@ -1,0 +1,66 @@
+PHANTOM MESH 3.0.0 – STABLE / BETA
+Softwareseitig geprüfter Build-Kandidat für T-Deck und T-Deck Plus LCD.
+Ein tatsächlicher GitHub-OTA-Hardwaretest steht noch aus.
+
+A. PROJEKT AKTUALISIEREN
+1. Neues GitHub-Desktop-ZIP entpacken.
+2. Inhalt des Ordners PHANTOM-MESH in das bestehende Repository
+   Dokumente/GitHub/PHANTOM-MESH kopieren und Dateien ersetzen.
+   Die vorhandene .git NICHT löschen. Keine neuen Repo-Anmeldung.
+3. GitHub Desktop: Commit to main, z.B. "PHANTOM MESH 3.0.0 - Stable/Beta",
+   dann Push origin. dist/ wird absichtlich nicht eingecheckt.
+
+B. RELEASE MIT DEINEM VORHANDENEN SCHLÜSSEL
+1. RELEASE-VORBEREITEN.cmd doppelklicken.
+2. Auswahl: 1 = NORMAL / STABLE, 2 = BETA.
+3. Das Passwort Deines bisherigen Schlüssels eingeben.
+   Der vorhandene Schlüssel wird aus dem Benutzerordner PHANTOM-MESH-Keys
+   gelesen. Nicht neu generieren, sofern er vorhanden ist.
+4. Ergebnis: PHANTOM-MESH-OTA-3.0.0/stable/GitHub-Release bzw.
+   PHANTOM-MESH-OTA-3.0.0/beta/GitHub-Release.
+   Die drei Release-Dateien:
+   PHANTOM-MESH-TDeck-OTA.bin, phantom.manifest, phantom.sig
+5. Im Browser https://github.com/pherrmann31/PHANTOM-MESH/releases/new
+   STABLE: Tag v3.0.0, kein Pre-release, als Latest veröffentlichen.
+   BETA: Tag beta, als Pre-release veröffentlichen (nicht Latest).
+   Wenn beta schon existiert, vorhandenes Beta-Release bearbeiten, alte
+   drei Assets durch die neuen ersetzen; möglichst Tag passend zum neuen
+   Commit führen. Bei einem vorhandenen Stable-Release nichts überschreiben.
+   Alle drei zusammengehörigen Dateien hochladen. Signatur bindet Kanal und
+   Image. Nicht eine Datei einer anderen Version oder eines anderen Kanals
+   mischen. Die BIN allein wird nicht als autorisiertes Update akzeptiert.
+   Der private Schlüssel darf nie auf GitHub, SD oder in einen Chat.
+   GitHub Actions baut und prüft, veröffentlicht/signiert nicht automatisch.
+
+C. ERSTER WECHSEL VON 2.9.5 AUF 3.0.0
+Da bei der bisherigen Firmware GitHub-HTTPS nicht funktionierte, beim Testgerät
+den verifizierten SD-Weg nutzen:
+1. Normal / Stable 3.0.0 lokal signieren.
+2. Drei Dateien aus stable/GitHub-Release in /phantom-ota/ auf SD legen.
+3. In 2.9.5 Admin -> System -> Firmware-Update -> SD PRÜFEN.
+4. Wenn 3.0.0 signiert angezeigt wird: INSTALLIEREN (LANG).
+5. Nach Neustart Home, Funk, GPS, Karten, Chat, SOS prüfen. Update bestätigen
+   im Admin-Update-Menü (bei Migration aus 2.9.5 ist der Testkanal unbekannt).
+6. Danach in 3.0.0 NORMAL prüfen. Ist 3.0.0 als Latest veröffentlicht,
+   muss die signierte Version erkannt und als nicht neuer gemeldet werden.
+   Das ist bereits ein Test der GitHub-Verbindung. Für einen echten nächsten
+   OTA-Slotwechsel wird eine tatsächlich gebaute höhere Version benötigt.
+
+D. BEDIENUNG AB 3.0.0
+- Start: nach 10 Sekunden und erst bei WLAN-IP, vorhandenen Schlüssel, keinem
+  Teststart und aktivierter Auto-Prüfung sucht ein Hintergrundtask Stable.
+  Bis zu 3 Versuche je WLAN-Verbindungsphase, Abstand 5 Minuten nach Fehler.
+  Kein Auto-Installieren und kein automatisches Beta. WLAN bleibt aus, wenn aus.
+- Home: grüner Hinweis bei signiertem neuerem Stable-Update. Antippen,
+  danach JETZT AKTUALISIEREN oder SPÄTER. Alternativ Setup -> Firmware-Update.
+- Nach Stable-Teststart: prüfen und UPDATE BESTÄTIGEN oder ROLLBACK LANG.
+  Rollback nur mit passendem Bootloader und unbestätigtem Teststart.
+- Admin -> System -> Firmware-Update: Stable/Beta/SD manuell, AUTO-PRÜFUNG
+  AN/AUS (gespeichert), VERBINDUNGSDIAGNOSE, Schlüssel einrichten (einmalig).
+  Beta und SD nur Admin; Beta-Teststart nur Admin bestätigen.
+- Bereits hinterlegter Schlüssel bleibt erhalten. Bei vollständigem Löschen
+  des NVS kann erneutes Hinterlegen erforderlich sein.
+- Versionsnummern müssen steigen. Installierte Beta 3.0.0 kann nicht erneut
+  als Stable 3.0.0 installiert werden; die nächste Version muss höher sein.
+- Zuerst ein Gerät prüfen. Dieses Testprojekt ist kein Ersatz für einen
+  unabhängigen Notfall-Kommunikationsweg.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local first-time beta signing helper. Does not publish or upload anything."""
+"""Local stable/beta signing helper. Does not publish or upload secret keys."""
 from pathlib import Path
 import shutil
 import subprocess
@@ -17,7 +17,18 @@ SD=OUTPUT/"SD-Karte"/"phantom-ota"
 def run(*args):
     subprocess.run([sys.executable,str(ROOT/"tools"/"release.py"),*map(str,args)],check=True)
 
-def main():
+def main(channel=None):
+    global OUTPUT, RELEASE, SD
+    if channel is None:
+        print("1 - NORMAL / STABLE (für alle)\n2 - BETA (nur manuell / Admin)")
+        selection=input("Auswahl [1/2]: ").strip()
+        channel={"1":"stable","2":"beta"}.get(selection)
+    if channel not in ("stable","beta"):
+        raise SystemExit("Keine gültige Auswahl. Abbruch ohne Dateien.")
+    OUTPUT=Path.home()/("PHANTOM-MESH-OTA-"+VERSION)/channel
+    RELEASE=OUTPUT/"GitHub-Release"
+    SD=OUTPUT/"SD-Karte"/"phantom-ota"
+    tag="v"+VERSION if channel=="stable" else "beta"
     if not IMAGE.is_file():
         raise SystemExit("OTA-BIN fehlt im dist-Ordner. Bitte zuerst das vollständige Projekt entpacken.")
     if ROOT==KEY_DIR.resolve() or ROOT in KEY_DIR.resolve().parents:
@@ -35,12 +46,12 @@ def main():
         print("Vorhandener eigener Schluessel wird verwendet.")
     if RELEASE.exists() and any(RELEASE.iterdir()):
         print("Vorhandenes Release wird geprueft, nicht ueberschrieben.")
-        run("verify","--dir",RELEASE,"--version",VERSION,"--channel","beta","--key",public)
+        run("verify","--dir",RELEASE,"--version",VERSION,"--channel",channel,"--key",public)
         if (RELEASE/"PHANTOM-MESH-TDeck-OTA.bin").read_bytes()!=IMAGE.read_bytes():
             raise SystemExit("Das vorhandene signierte Release stammt aus einem anderen Build. Nicht automatisch ersetzen.")
     else:
-        run("sign","--bin",IMAGE,"--version",VERSION,"--channel","beta","--key",private,"--out",RELEASE)
-        run("verify","--dir",RELEASE,"--version",VERSION,"--channel","beta","--key",public)
+        run("sign","--bin",IMAGE,"--version",VERSION,"--channel",channel,"--key",private,"--out",RELEASE)
+        run("verify","--dir",RELEASE,"--version",VERSION,"--channel",channel,"--key",public)
     SD.mkdir(parents=True,exist_ok=True)
     copy=SD/"public.pem"
     if copy.exists() and copy.read_bytes()!=public.read_bytes():
@@ -49,7 +60,10 @@ def main():
         shutil.copyfile(public,copy)
     print("\nFERTIG: ",OUTPUT)
     print("SD-Karte: Nur den Ordner phantom-ota aus SD-Karte auf microSD kopieren.")
-    print("GitHub-Release: Die drei Dateien aus GitHub-Release beim Tag beta anhaengen.")
+    print("GitHub-Release: Tag "+tag)
+    print("Normales Release / Latest" if channel=="stable" else "Pre-release / Nicht als Latest")
+    print("Die drei Dateien aus GitHub-Release unverändert anhängen.")
+    print("https://github.com/pherrmann31/PHANTOM-MESH/releases/new")
     print("Privater Schluessel: "+str(private)+" (NICHT hochladen, offline sichern).")
     if os.name=="nt":
         os.startfile(str(OUTPUT))

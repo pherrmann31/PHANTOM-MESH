@@ -133,7 +133,7 @@ index 0000000..a324ba2
 +}
 diff --git a/include/graphics/view/TFT/PhantomDashboard.h b/include/graphics/view/TFT/PhantomDashboard.h
 new file mode 100644
-index 0000000..703a95c
+index 0000000..8ee84fc
 --- /dev/null
 +++ b/include/graphics/view/TFT/PhantomDashboard.h
 @@ -0,0 +1,58 @@
@@ -163,7 +163,7 @@ index 0000000..703a95c
 +                NodesPage, SystemPage, DiagnosticsPage, PageCount };
 +    enum MenuAction { OpenDisplay, OpenNotifications, OpenBluetooth, BluetoothStart, Back, RadioTx, WifiToggle, BluetoothToggle, MqttToggle, FtpToggle,
 +                      ContactQr, BellMode, PinToggle, PinChange, NodeList, NodeFilter, ChatChannels,
-+                      SdRescan, SdService, MemoryToggle, TechnicalStatus, UserAbout, UserReboot, FavoriteToggle, MessageDiagnostics, FirmwareUpdate, MenuCount };
++                      SdRescan, SdService, MemoryToggle, TechnicalStatus, UserAbout, UserReboot, FavoriteToggle, MessageDiagnostics, FirmwareUpdate, UserFirmwareUpdate, MenuCount };
 +    struct SettingRow { lv_obj_t *button{}, *capability{}; Page page{}; bool adminOnly{}, available{true}; };
 +    std::vector<SettingRow> settingsRows{};
 +    std::array<lv_obj_t *, MenuCount> menuActions{};
@@ -175,7 +175,7 @@ index 0000000..703a95c
 +    lv_obj_t *familyOverview{}, *blackoutToggle{}, *overviewPanel{}, *overviewTop{}, *overviewStatus{}, *overviewMembers{}, *overviewAck{}, *overviewBack{};
 +    lv_obj_t *exportFamily{}, *importFamily{};
 +    std::array<lv_obj_t *,3> pointSave{}, pointOpen{};
-+    lv_obj_t *mapDiagnostics{}, *adminSos{}, *homeIdentity{}, *homeQuick{}, *adminButton{}, *adminPanel{}, *adminTop{}, *pinPanel{}, *pinTop{}, *pinStatus{}, *pinDigits{}, *pinKeys{};
++    lv_obj_t *mapDiagnostics{}, *adminSos{}, *homeIdentity{}, *homeQuick{}, *homeUpdate{}, *adminButton{}, *adminPanel{}, *adminTop{}, *pinPanel{}, *pinTop{}, *pinStatus{}, *pinDigits{}, *pinKeys{};
 +    lv_obj_t *offlineGps{}, *offlinePanel{}, *offlineTop{}, *offlineStatus{}, *offlineMode{}, *offlineOpen{}, *offlineRefresh{}, *offlineBack{}, *offlineGuide{};
 +    bool capabilitiesCaptured=false, adminMode=false;
 +    void setAdminMode(bool enabled);
@@ -331,15 +331,39 @@ index 0000000..e7aa535
 +}
 diff --git a/include/graphics/view/TFT/PhantomUpdate.h b/include/graphics/view/TFT/PhantomUpdate.h
 new file mode 100644
-index 0000000..aef5169
+index 0000000..2918af5
 --- /dev/null
 +++ b/include/graphics/view/TFT/PhantomUpdate.h
-@@ -0,0 +1,6 @@
+@@ -0,0 +1,8 @@
 +#pragma once
 +#include <functional>
++#include "lvgl.h"
 +class IStorage;
 +namespace phantom {
-+void openUpdater(IStorage *storage, std::function<bool()> authorized);
++void beginUpdater(IStorage *storage,std::function<bool()> adminAuth,std::function<bool()> userAuth,lv_obj_t *home);
++void openUpdater(bool technical);
++}
+diff --git a/include/graphics/view/TFT/PhantomUpdatePolicy.h b/include/graphics/view/TFT/PhantomUpdatePolicy.h
+new file mode 100644
+index 0000000..5341c10
+--- /dev/null
++++ b/include/graphics/view/TFT/PhantomUpdatePolicy.h
+@@ -0,0 +1,16 @@
++#pragma once
++#include <cstdint>
++namespace phantom {
++namespace otaPolicy {
++inline bool canInstall(bool user, bool admin, bool technical, bool valid, bool fromStable, bool stableChannel) {
++    return user && valid && (technical ? admin : fromStable && stableChannel);
++}
++inline bool canConfirm(bool user,bool admin,bool testNeedsAdmin) {
++    return user && (!testNeedsAdmin || admin);
++}
++inline bool shouldCheck(bool panel,bool busy,bool pending,bool online,bool enabled,bool trusted,bool done,
++                        unsigned attempts,uint32_t sinceBoot,uint32_t sinceLast,bool first) {
++    return !panel&&!busy&&!pending&&online&&enabled&&trusted&&!done&&attempts<3&&sinceBoot>=10000&&(first||sinceLast>=300000);
++}
++}
 +}
 diff --git a/include/graphics/view/TFT/TFTView_320x240.h b/include/graphics/view/TFT/TFTView_320x240.h
 index be3a290..070ff86 100644
@@ -570,10 +594,10 @@ index 0000000..3b21215
 +#endif
 diff --git a/source/graphics/TFT/PhantomDashboard.cpp b/source/graphics/TFT/PhantomDashboard.cpp
 new file mode 100644
-index 0000000..474949b
+index 0000000..5f4bab7
 --- /dev/null
 +++ b/source/graphics/TFT/PhantomDashboard.cpp
-@@ -0,0 +1,615 @@
+@@ -0,0 +1,622 @@
 +#include "graphics/view/TFT/PhantomDashboard.h"
 +#if defined(VIEW_320x240)
 +#include "graphics/view/TFT/PhantomBrand.h"
@@ -666,6 +690,12 @@ index 0000000..474949b
 +    auto *logo=lv_image_create(identity); lv_image_set_src(logo,fullLogo());
 +    lv_image_set_scale(logo,144); lv_obj_center(logo);
 +    lv_obj_set_clickable(logo,false);
++    homeUpdate=lv_button_create(home);
++    lv_obj_set_size(homeUpdate,LV_PCT(100),28);lv_obj_set_hidden(homeUpdate,true);
++    lv_obj_set_style_bg_color(homeUpdate,lv_color_hex(NEON),MAIN);
++    lv_obj_set_style_radius(homeUpdate,5,MAIN);lv_obj_set_style_pad_all(homeUpdate,0,MAIN);
++    auto *updateText=label(homeUpdate,"UPDATE VERFÜGBAR",&ui_font_montserrat_14);
++    text(updateText,0x000000);lv_obj_center(updateText);
 +    homeQuick=lv_button_create(home); lv_obj_set_size(homeQuick,LV_PCT(100),27); lv_obj_set_hidden(homeQuick,true);
 +    lv_obj_set_style_radius(homeQuick,5,MAIN); lv_obj_set_style_shadow_width(homeQuick,0,MAIN);
 +    lv_obj_set_style_pad_all(homeQuick,0,MAIN); lv_obj_center(label(homeQuick,"SOS / FAMILIENSTATUS"));
@@ -838,6 +868,7 @@ index 0000000..474949b
 +    // Legacy shortcut is not shown in either mode; only Network/Bluetooth is accessible.
 +    lv_obj_set_hidden(menuActions[OpenBluetooth],true);
 +    addRow(adminButton,SetupPage,false);
++    custom(UserFirmwareUpdate,"FIRMWARE-UPDATE",SetupPage,false);
 +    custom(UserAbout,"GERÄTEINFORMATIONEN",SetupPage,false);
 +    custom(UserReboot,"NEUSTART",SetupPage,false);
 +    // Back is shared by all subpages, never duplicated.
@@ -4213,13 +4244,14 @@ index 0000000..1702086
 +0x80,0x1c,0x80,0x00,0x00,0x00,
 diff --git a/source/graphics/TFT/PhantomUpdate.cpp b/source/graphics/TFT/PhantomUpdate.cpp
 new file mode 100644
-index 0000000..69f5cdc
+index 0000000..ec28ffa
 --- /dev/null
 +++ b/source/graphics/TFT/PhantomUpdate.cpp
-@@ -0,0 +1,228 @@
+@@ -0,0 +1,333 @@
 +// PHANTOM signed OTA transport. No credentials or private keys in firmware.
 +#if defined(T_DECK) && defined(ARDUINO_ARCH_ESP32) && defined(VIEW_320x240)
 +#include "graphics/view/TFT/PhantomUpdate.h"
++#include "graphics/view/TFT/PhantomUpdatePolicy.h"
 +#include "storage/IStorage.h"
 +#include "lvgl.h"
 +#include "ui.h"
@@ -4229,6 +4261,9 @@ index 0000000..69f5cdc
 +#include <esp_http_client.h>
 +#include <esp_crt_bundle.h>
 +#include <esp_system.h>
++#include <esp_netif.h>
++#include <esp_err.h>
++#include <ctime>
 +#include <mbedtls/pk.h>
 +#include <mbedtls/sha256.h>
 +#include <freertos/FreeRTOS.h>
@@ -4243,10 +4278,10 @@ index 0000000..69f5cdc
 +namespace phantom {
 +namespace {
 +constexpr char repo[]="https://github.com/pherrmann31/PHANTOM-MESH/releases/";
-+constexpr char current[]="2.9.5";
++constexpr char current[]="3.0.0";
 +constexpr char folder[]="/phantom-ota/";
 +enum Source { Stable, Beta, SD };
-+enum Command { CheckStable, CheckBeta, CheckSD, Install, Trust, Accept, Rollback, Close };
++enum Command { CheckStable, CheckBeta, CheckSD, Install, Trust, Accept, Rollback, Close, AutoCheck, ToggleAuto, Diagnose };
 +struct Manifest {
 +    std::string raw, version, channel;
 +    size_t size=0;
@@ -4254,18 +4289,28 @@ index 0000000..69f5cdc
 +};
 +struct Candidate { Manifest m; Source source=Stable; bool valid=false; };
 +static IStorage *volume=nullptr;
-+static std::function<bool()> allowed;
-+static std::atomic<bool> busy{false};
++static std::function<bool()> adminAllowed,userAllowed;
++static std::atomic<bool> busy{false},keyPresent{false},autoEnabled{true};
++static std::atomic<bool> initialCheckDone{false},testNeedsAdmin{true};
 +static std::mutex guard;
-+static std::string status="Manuelles, signiertes Update. WLAN oder SD.";
-+static Candidate candidate;
-+static lv_obj_t *panel=nullptr,*statusLabel=nullptr;
++static std::string status="Signierte Updates", diagnostic="Noch keine Prüfung.", transferError;
++static Candidate candidate,stableCandidate;
++static lv_obj_t *panel=nullptr,*statusLabel=nullptr,*homeButton=nullptr;
 +static lv_timer_t *ticker=nullptr;
-+static std::vector<lv_obj_t*> buttons;
++static std::vector<std::pair<Command,lv_obj_t*>> buttons;
 +static lv_group_t *updateGroup=nullptr;
 +static std::vector<std::pair<lv_indev_t*,lv_group_t*>> previousGroups;
-+static Command job;
++static bool adminPanel=false;
++static uint32_t bootTick=0,lastAuto=0;
++static unsigned attempts=0;
++static bool wasOnline=false;
 +void report(const std::string &s) { std::lock_guard<std::mutex> l(guard);status=s; }
++void detail(const std::string &s) { std::lock_guard<std::mutex> l(guard);diagnostic=s; }
++bool connected() {
++    auto *netif=esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
++    esp_netif_ip_info_t ip{};
++    return netif&&esp_netif_is_netif_up(netif)&&esp_netif_get_ip_info(netif,&ip)==ESP_OK&&ip.ip.addr!=0;
++}
 +bool version(const std::string &s, unsigned &a,unsigned &b,unsigned &c) {
 +    int n=0;if(sscanf(s.c_str(),"%u.%u.%u%n",&a,&b,&c,&n)!=3||n!=(int)s.size()||a>999||b>999||c>999)return false;
 +    char t[24];snprintf(t,sizeof(t),"%u.%u.%u",a,b,c);return s==t;
@@ -4280,10 +4325,11 @@ index 0000000..69f5cdc
 +    for(size_t i=0;i<32;i++){int a=digit(hex[i*2]),b=digit(hex[i*2+1]);if(a<0||b<0)return false;out[i]=a*16+b;}
 +    return true;
 +}
-+bool parse(const std::string &s,Manifest &m) {
++bool parse(const std::string &s,Manifest &m,bool requireNewer=true) {
 +    char v[24]{},ch[12]{},h[65]{};unsigned sz=0;int n=0;
 +    if(sscanf(s.c_str(),"PHANTOM-MESH-OTA-1\nversion=%23[0-9.]\nchannel=%11[a-z]\ntarget=t-deck-tft\nsize=%u\nsha256=%64[0-9a-f]\n%n",v,ch,&sz,h,&n)!=4||
-+       n!=(int)s.size()||sz<1024||sz>0x640000||!newer(v)||(strcmp(ch,"stable")&&strcmp(ch,"beta"))||!decodeHex(h,m.hash))return false;
++       n!=(int)s.size()||sz<1024||sz>0x640000||(strcmp(ch,"stable")&&strcmp(ch,"beta"))||!decodeHex(h,m.hash))return false;
++    unsigned va,vb,vc;if(!version(v,va,vb,vc)||(requireNewer&&!newer(v)))return false;
 +    char check[240];snprintf(check,sizeof(check),"PHANTOM-MESH-OTA-1\nversion=%s\nchannel=%s\ntarget=t-deck-tft\nsize=%u\nsha256=%s\n",v,ch,sz,h);
 +    if(s!=check)return false;
 +    m.raw=s;m.version=v;m.channel=ch;m.size=sz;return true;
@@ -4300,64 +4346,96 @@ index 0000000..69f5cdc
 +    mbedtls_pk_free(&pk);return ok;
 +}
 +using Sink=std::function<bool(const unsigned char*,size_t)>;
-+struct Request { Sink sink; std::string location; bool failed=false; };
++struct Request { std::string location; bool failed=false; };
 +esp_err_t onHttp(esp_http_client_event_t *e) {
 +    auto *r=static_cast<Request*>(e->user_data);
 +    if(e->event_id==HTTP_EVENT_ON_HEADER&&e->header_key&&!strcasecmp(e->header_key,"Location")&&e->header_value){
 +        r->location=e->header_value;
-+        if(r->location.size()>2048)r->failed=true;
++        if(r->location.size()>4096)r->failed=true;
 +    }
-+    if(e->event_id==HTTP_EVENT_ON_DATA&&esp_http_client_get_status_code(e->client)==200&&e->data_len>0)
-+        if(!r->sink((const unsigned char*)e->data,e->data_len)) {r->failed=true;return ESP_FAIL;}
 +    return r->failed?ESP_FAIL:ESP_OK;
 +}
++bool failTransfer(const std::string &msg) { transferError=msg;return false; }
++std::string httpError(esp_http_client_handle_t h,esp_err_t err) {
++    int tls=0,flags=0;esp_http_client_get_and_clear_last_tls_error(h,&tls,&flags);
++    char b[130];snprintf(b,sizeof(b),"%s | TLS %d / 0x%x | errno %d",esp_err_to_name(err),tls,(unsigned)flags,esp_http_client_get_errno(h));return b;
++}
 +bool https(std::string url,const Sink &sink) {
++    if(!connected())return failTransfer("WLAN nicht verbunden / keine IP");
 +    for(int redirects=0;redirects<6;redirects++){
-+        if(url.rfind("https://",0)!=0)return false;
-+        Request r{sink};esp_http_client_config_t cfg{};
++        if(url.rfind("https://",0)!=0)return failTransfer("Unsichere Weiterleitung abgelehnt");
++        Request r{};esp_http_client_config_t cfg{};
 +        cfg.url=url.c_str();cfg.crt_bundle_attach=esp_crt_bundle_attach;cfg.event_handler=onHttp;cfg.user_data=&r;
-+        cfg.disable_auto_redirect=true;cfg.timeout_ms=20000;cfg.buffer_size=4096;cfg.buffer_size_tx=1024;
-+        auto h=esp_http_client_init(&cfg);if(!h)return false;
++        cfg.disable_auto_redirect=true;cfg.timeout_ms=18000;cfg.buffer_size=4096;
++        // GitHub release assets use long presigned HTTPS redirect queries.
++        cfg.buffer_size_tx=std::max<size_t>(4096,url.size()+512);
++        auto h=esp_http_client_init(&cfg);if(!h)return failTransfer("HTTPS: kein Speicher");
 +        esp_http_client_set_header(h,"User-Agent","PHANTOM-MESH-OTA");
-+        auto err=esp_http_client_perform(h);int code=esp_http_client_get_status_code(h);esp_http_client_cleanup(h);
-+        if(err!=ESP_OK||r.failed)return false;
-+        if(code==200)return true;
-+        if(code==301||code==302||code==303||code==307||code==308){url=r.location;continue;}return false;
-+    }return false;
++        esp_http_client_set_header(h,"Accept","application/octet-stream");
++        esp_http_client_set_header(h,"Accept-Encoding","identity");
++        auto err=esp_http_client_open(h,0);
++        if(err!=ESP_OK){auto e=httpError(h,err);esp_http_client_cleanup(h);return failTransfer("HTTPS: "+e);}
++        int64_t len=esp_http_client_fetch_headers(h);int code=esp_http_client_get_status_code(h);
++        if(len<0||r.failed){auto e=httpError(h,ESP_FAIL);esp_http_client_cleanup(h);return failTransfer("HTTP-Header: "+e);}
++        if(code==301||code==302||code==303||code==307||code==308){
++            esp_http_client_cleanup(h);
++            if(r.location.empty())return failTransfer("HTTP-Weiterleitung ohne Ziel");
++            if(r.location[0]=='/'&&r.location.rfind("//",0)!=0){auto slash=url.find('/',8);url=url.substr(0,slash)+r.location;}
++            else url=r.location;
++            continue;
++        }
++        if(code!=200){esp_http_client_cleanup(h);return failTransfer("GitHub HTTP "+std::to_string(code));}
++        std::vector<unsigned char> data(4096);
++        bool ok=true;size_t total=0;
++        while(true){
++            int n=esp_http_client_read(h,(char*)data.data(),data.size());
++            if(n<0){ok=failTransfer("HTTPS-Lesefehler: "+httpError(h,ESP_FAIL));break;}
++            if(!n)break;
++            if(!sink(data.data(),n)){ok=failTransfer("Dateigröße oder Schreibfehler");break;}
++            total+=n;vTaskDelay(1);
++        }
++        if(ok&&(!total||!esp_http_client_is_complete_data_received(h)||(len>0&&total!=(size_t)len)))ok=failTransfer("HTTP-Datei unvollständig");
++        esp_http_client_cleanup(h);return ok;
++    }return failTransfer("Zu viele HTTPS-Weiterleitungen");
 +}
 +bool file(const char *name,const Sink &sink) {
-+    if(!volume)return false;
-+    auto f=volume->open((std::string(folder)+name).c_str(),OpenMode::Read);if(!f)return false;
++    if(!volume)return failTransfer("SD nicht verfügbar");
++    auto f=volume->open((std::string(folder)+name).c_str(),OpenMode::Read);if(!f)return failTransfer(std::string("SD fehlt: ")+name);
 +    std::vector<unsigned char> b(4096);
-+    uint64_t remaining=f->size();
-+    while(remaining){uint32_t count=std::min<uint64_t>(remaining,b.size());int read=f->read(b.data(),count);if(read<=0||read>(int)count||!sink(b.data(),read))return false;remaining-=read;vTaskDelay(1);}
++    uint64_t remaining=f->size();if(!remaining)return failTransfer(std::string("SD leer: ")+name);
++    while(remaining){uint32_t count=std::min<uint64_t>(remaining,b.size());int read=f->read(b.data(),count);if(read<=0||read>(int)count)return failTransfer("SD-Lesefehler");if(!sink(b.data(),read))return failTransfer("Dateigröße oder Schreibfehler");remaining-=read;vTaskDelay(1);}
 +    return true;
 +}
 +bool transfer(Source src,const char *name,const Sink &sink) {
++    transferError.clear();
 +    if(src==SD)return file(name,sink);
 +    return https(std::string(repo)+(src==Stable?"latest/download/":"download/beta/")+name,sink);
 +}
 +bool small(Source src,const char *name,std::vector<unsigned char> &out,size_t max) {
 +    return transfer(src,name,[&](const unsigned char *p,size_t n){if(n>max-out.size())return false;out.insert(out.end(),p,p+n);return true;});
 +}
-+bool getManifest(Source src,Manifest &m) {
-+    auto trusted=key();if(trusted.empty()){report("Zuerst eigenen öffentlichen Schlüssel von SD bestätigen.");return false;}
++enum Result { Available, UpToDate, Unavailable };
++Result getManifest(Source src,Manifest &m) {
++    auto trusted=key();if(trusted.empty()){report("Updateschlüssel fehlt. Admin erforderlich.");detail("Kein Vertrauensschlüssel");return Unavailable;}
 +    std::vector<unsigned char> raw,sig;
-+    if(!small(src,"phantom.manifest",raw,400)||!small(src,"phantom.sig",sig,128)) {report("Update-Quelle nicht erreichbar / Dateien fehlen.");return false;}
++    if(!small(src,"phantom.manifest",raw,400)){detail("Manifest: "+transferError);report("Update-Quelle nicht erreichbar. Erneut versuchen.");return Unavailable;}
++    if(!small(src,"phantom.sig",sig,128)){detail("Signaturdatei: "+transferError);report("Signaturdatei nicht erreichbar.");return Unavailable;}
 +    std::string text(raw.begin(),raw.end());
-+    if(!parse(text,m)||!validKey(trusted,&text,&sig)||(src==Stable&&m.channel!="stable")||(src==Beta&&m.channel!="beta")) {
-+        report("Update abgelehnt: Version, Ziel, Kanal oder Signatur ungültig.");return false;
-+    }
-+    return true;
++    if(!parse(text,m,false)){report("Manifestformat oder Ziel ungültig.");detail("Manifest abgelehnt");return Unavailable;}
++    if(!validKey(trusted,&text,&sig)){report("Signatur ungültig. Update blockiert.");detail("ECDSA-Signatur ungültig");return Unavailable;}
++    if((src==Stable&&m.channel!="stable")||(src==Beta&&m.channel!="beta")){report("Release-Kanal stimmt nicht überein.");detail("Signierter Kanal passt nicht");return Unavailable;}
++    if(!newer(m.version)){report("Keine neuere Version verfügbar.");detail("Signierte Version "+m.version+" ist nicht neuer");return UpToDate;}
++    detail("Signatur OK: "+m.version+" / "+m.channel);
++    return Available;
 +}
 +bool pending() {esp_ota_img_states_t state;return esp_ota_get_state_partition(esp_ota_get_running_partition(),&state)==ESP_OK&&state==ESP_OTA_IMG_PENDING_VERIFY;}
 +void runInstall(Candidate c) {
 +    if(pending()){report("Zuerst das laufende Update bestätigen oder zurückrollen.");return;}
 +    Manifest m;
-+    if(!getManifest(c.source,m))return;
++    if(getManifest(c.source,m)!=Available)return;
 +    if(m.raw!=c.m.raw){report("Angebot geändert. Bitte neu prüfen.");return;}
 +    const esp_partition_t *running=esp_ota_get_running_partition(),*target=esp_ota_get_next_update_partition(nullptr);
-+    if(!running||!target||running->address==target->address||running->size<0x640000||target->size<0x640000||m.size>target->size){report("OTA-Partition fehlt oder ist zu klein. USB nötig.");return;}
++    if(!running||!target||running->address==target->address||running->size!=0x640000||target->size!=0x640000||!((running->address==0x10000&&target->address==0x650000)||(running->address==0x650000&&target->address==0x10000))||m.size>target->size){report("OTA-Partition fehlt oder ist zu klein. USB nötig.");return;}
 +    esp_ota_handle_t h;if(esp_ota_begin(target,m.size,&h)!=ESP_OK){report("OTA-Start fehlgeschlagen.");return;}
 +    mbedtls_sha256_context ctx;mbedtls_sha256_init(&ctx);bool ok=mbedtls_sha256_starts(&ctx,0)==0;
 +    size_t written=0,last=0;
@@ -4369,19 +4447,23 @@ index 0000000..69f5cdc
 +    unsigned char actual[32]{};
 +    ok=ok&&written==m.size&&mbedtls_sha256_finish(&ctx,actual)==0&&memcmp(actual,m.hash,32)==0;
 +    mbedtls_sha256_free(&ctx);
-+    if(!ok){esp_ota_abort(h);report("Download/Hash fehlerhaft. Aktive Firmware unverändert.");return;}
++    if(!ok){esp_ota_abort(h);detail("Download: "+(transferError.empty()?std::string("Hash/Länge ungültig"):transferError));report("Update abgebrochen. Alte Firmware bleibt aktiv.");return;}
 +    if(esp_ota_end(h)!=ESP_OK){report("ESP-Image ungültig. Aktive Firmware unverändert.");return;}
++    // Remember the signed channel before boot switch; unknown/old installs require admin.
++    Preferences p;bool saved=p.begin("ph-ota",false);
++    if(saved){saved=p.putString("testchan",m.channel.c_str())==m.channel.size();p.end();}
++    if(!saved){report("Teststart-Status nicht gespeichert. Kein Slotwechsel.");return;}
 +    if(esp_ota_set_boot_partition(target)!=ESP_OK){report("Bootslot konnte nicht gesetzt werden.");return;}
 +    report("Signatur und Image geprüft. Neustart ...");vTaskDelay(pdMS_TO_TICKS(1600));esp_restart();
 +}
-+void worker(void*) {
-+    Command cmd=job;
++void worker(void *arg) {
++    auto cmd=static_cast<Command>((uintptr_t)arg);
 +    if(cmd==Trust){
 +        std::vector<unsigned char> pem;
-+        if(!key().empty())report("Schlüssel bereits fest hinterlegt. Kein Wechsel per WLAN/SD.");
-+        else if(!small(SD,"public.pem",pem,512)||!validKey(std::string(pem.begin(),pem.end())))report("SD /phantom-ota/public.pem fehlt oder ist ungültig.");
++        if(!key().empty())report("Schlüssel bereits fest hinterlegt.");
++        else if(!small(SD,"public.pem",pem,512)||!validKey(std::string(pem.begin(),pem.end())))report("Öffentlicher SD-Schlüssel fehlt oder ist ungültig.");
 +        else {Preferences p;bool ok=p.begin("ph-ota",false);if(ok){ok=p.putString("pubkey",std::string(pem.begin(),pem.end()).c_str())==pem.size();p.end();}
-+        report(ok?"Eigener öffentlicher Schlüssel fest hinterlegt.":"Schlüssel nicht gespeichert.");}
++        keyPresent=ok;report(ok?"Eigener öffentlicher Schlüssel fest hinterlegt.":"Schlüssel nicht gespeichert.");}
 +    }else if(cmd==Install){
 +        Candidate c;{std::lock_guard<std::mutex> l(guard);c=candidate;candidate.valid=false;}if(c.valid)runInstall(c);else report("Zuerst nach Update suchen.");
 +    }else if(cmd==Accept){
@@ -4389,64 +4471,118 @@ index 0000000..69f5cdc
 +    }else if(cmd==Rollback){
 +        if(pending())esp_ota_mark_app_invalid_rollback_and_reboot();
 +        report("Rollback nicht verfügbar.");
++    }else if(cmd==ToggleAuto){
++        Preferences p;bool ok=p.begin("ph-ota",false);bool next=!autoEnabled;if(ok){ok=p.putBool("autocheck",next)==1;p.end();}
++        if(ok){autoEnabled=next;initialCheckDone=false;}report(ok?(next?"Automatische Stable-Prüfung: AN":"Automatische Stable-Prüfung: AUS"):"Speichern fehlgeschlagen.");
 +    }else{
-+        Source src=cmd==CheckStable?Stable:cmd==CheckBeta?Beta:SD;Manifest m;
-+        {std::lock_guard<std::mutex> l(guard);candidate.valid=false;}
-+        if(getManifest(src,m)){{std::lock_guard<std::mutex> l(guard);candidate={m,src,true};}
-+            report("Signiert: "+m.version+" ("+m.channel+"). INSTALLIEREN lang drücken.");}
++        Source src=(cmd==AutoCheck||cmd==CheckStable)?Stable:cmd==CheckBeta?Beta:SD;Manifest m;
++        {std::lock_guard<std::mutex> l(guard);if(cmd!=AutoCheck)candidate.valid=false;}
++        auto result=getManifest(src,m);
++        {std::lock_guard<std::mutex> l(guard);
++            if(src==Stable)stableCandidate={m,src,result==Available};
++            if(cmd!=AutoCheck&&result==Available)candidate={m,src,true};
++        }
++        if(src==Stable&&result!=Unavailable)initialCheckDone=true;
++        if(result==Available)report("Signiert: "+m.version+" ("+m.channel+"). Bereit zur Installation.");
 +    }
 +    busy=false;vTaskDelete(nullptr);
 +}
++bool start(Command cmd) {
++    if(busy.exchange(true))return false;
++    if(cmd!=AutoCheck)report("Bitte warten ...");
++    if(xTaskCreate(worker,"phantom-ota",12288,(void*)(uintptr_t)cmd,1,nullptr)!=pdPASS){busy=false;report("Zu wenig Speicher für Update.");return false;}
++    return true;
++}
 +void dismiss() {
-+    if(ticker){lv_timer_delete(ticker);ticker=nullptr;}
-+    if(panel){lv_obj_delete(panel);panel=nullptr;}
++    if(panel){lv_obj_delete(panel);panel=nullptr;statusLabel=nullptr;}
 +    buttons.clear();
 +    for(auto &entry:previousGroups)lv_indev_set_group(entry.first,entry.second);
 +    previousGroups.clear();
 +    if(updateGroup){lv_group_delete(updateGroup);updateGroup=nullptr;}
-+    allowed={};
 +}
++bool admin() {return adminAllowed&&adminAllowed();}
++bool user() {return userAllowed&&userAllowed();}
 +void action(lv_event_t *e) {
 +    auto cmd=static_cast<Command>((uintptr_t)lv_event_get_user_data(e));
 +    if(busy)return;
 +    if(cmd==Close){dismiss();return;}
-+    if(!allowed||!allowed()){report("Admin gesperrt. Schließen und erneut anmelden.");return;}
-+    job=cmd;busy=true;report("Bitte warten ...");
-+    if(xTaskCreate(worker,"phantom-ota",12288,nullptr,1,nullptr)!=pdPASS){busy=false;report("Zu wenig Speicher für Update.");}
++    if(!user()){report("Gerät gesperrt.");return;}
++    if((adminPanel||cmd==CheckBeta||cmd==CheckSD||cmd==Trust||cmd==ToggleAuto||cmd==Diagnose)&&!admin()){report("Admin gesperrt.");return;}
++    if((cmd==Accept||cmd==Rollback)&&!otaPolicy::canConfirm(user(),admin(),testNeedsAdmin)){report("Teststart muss ein Admin bestätigen.");return;}
++    if(cmd==Install){
++        Candidate c;{std::lock_guard<std::mutex> l(guard);c=candidate;}
++        if(!otaPolicy::canInstall(user(),admin(),adminPanel,c.valid,c.source==Stable,c.m.channel=="stable")){report("Kein freigegebenes normales Update.");return;}
++    }
++    if(cmd==Diagnose){std::string d;{std::lock_guard<std::mutex> l(guard);d=diagnostic;}report(std::string(connected()?"WLAN: verbunden":"WLAN: keine IP")+" | "+(keyPresent?"Schlüssel OK":"Schlüssel fehlt")+"\n"+d);return;}
++    start(cmd);
 +}
++void setButtonText(lv_obj_t *b,const char *s){if(b)lv_label_set_text(lv_obj_get_child(b,0),s);}
 +void tick(lv_timer_t*) {
++    bool online=connected();
++    if(online&&!wasOnline){attempts=0;lastAuto=0;}wasOnline=online;
++    bool testBoot=pending();
++    if(otaPolicy::shouldCheck(panel!=nullptr,busy,testBoot,online,autoEnabled,keyPresent,initialCheckDone,attempts,lv_tick_elaps(bootTick),lv_tick_elaps(lastAuto),!lastAuto)){
++        lastAuto=lv_tick_get();++attempts;start(AutoCheck);
++    }
++    std::string s;Candidate stable,chosen;{std::lock_guard<std::mutex> l(guard);s=status;stable=stableCandidate;chosen=candidate;}
++    if(homeButton){
++        bool show=stable.valid||testBoot;
++        lv_obj_set_hidden(homeButton,!show);
++        if(show){std::string t=testBoot?"UPDATE: TESTSTART":("UPDATE "+stable.m.version+" VERFÜGBAR");setButtonText(homeButton,t.c_str());}
++    }
 +    if(!panel)return;
-+    std::string s;bool ready;{std::lock_guard<std::mutex> l(guard);s=status;ready=candidate.valid;}
 +    lv_label_set_text(statusLabel,s.c_str());
-+    for(size_t i=0;i<buttons.size();i++){auto *b=buttons[i];bool disabled=busy||(i==3&&!ready)||(i==5&&!pending())||(i==6&&!pending());if(disabled)lv_obj_add_state(b,LV_STATE_DISABLED);else lv_obj_remove_state(b,LV_STATE_DISABLED);}
++    for(auto &entry:buttons){
++        auto cmd=entry.first;auto *b=entry.second;
++        bool disabled=busy||(cmd==Install&&(!chosen.valid||testBoot))||((cmd==Accept||cmd==Rollback)&&(!testBoot||!otaPolicy::canConfirm(user(),admin(),testNeedsAdmin)))||(cmd==Trust&&keyPresent)||((cmd==CheckStable||cmd==CheckBeta)&&!online);
++        if(cmd==ToggleAuto)setButtonText(b,autoEnabled?"AUTO-PRÜFUNG: AN":"AUTO-PRÜFUNG: AUS");
++        if(cmd==Trust)setButtonText(b,keyPresent?"SCHLÜSSEL HINTERLEGT":"SCHLÜSSEL SD (LANG)");
++        if(disabled)lv_obj_add_state(b,LV_STATE_DISABLED);else lv_obj_remove_state(b,LV_STATE_DISABLED);
++    }
 +}
 +}
-+void openUpdater(IStorage *storage,std::function<bool()> authorized) {
-+    if(panel||busy)return;
-+    volume=storage;allowed=std::move(authorized);
-+    {std::lock_guard<std::mutex> l(guard);candidate.valid=false;}
-+    report(pending()?"TEST-START: prüfen, dann Bestätigen lang drücken.":"Updates nur mit eigenem Signaturschlüssel.");
++void beginUpdater(IStorage *storage,std::function<bool()> adminAuth,std::function<bool()> userAuth,lv_obj_t *home) {
++    if(ticker)return;
++    volume=storage;adminAllowed=std::move(adminAuth);userAllowed=std::move(userAuth);homeButton=home;
++    keyPresent=!key().empty();Preferences p;if(p.begin("ph-ota",true)){autoEnabled=p.getBool("autocheck",true);testNeedsAdmin=p.getString("testchan","")!="stable";p.end();}
++    bootTick=lv_tick_get();ticker=lv_timer_create(tick,1000,nullptr);tick(nullptr);
++}
++void openUpdater(bool technical) {
++    if(panel||busy||!user()||(technical&&!admin()))return;
++    adminPanel=technical;
++    {std::lock_guard<std::mutex> l(guard);candidate=stableCandidate;}
++    if(pending())report(testNeedsAdmin?"TESTSTART: Admin muss dieses Update prüfen und bestätigen.":"TESTSTART: Funk und Bedienung prüfen. Bestätigen oder Rollback.");
++    else {Candidate c;{std::lock_guard<std::mutex> l(guard);c=candidate;}
++        report(c.valid?"Update "+c.m.version+" verfügbar. Installieren?":keyPresent?"Kein neues Stable-Update bekannt.":"Admin muss Updateschlüssel hinterlegen.");}
 +    panel=lv_obj_create(lv_layer_top());lv_obj_set_size(panel,308,232);lv_obj_center(panel);
 +    lv_obj_set_style_bg_color(panel,lv_color_black(),0);lv_obj_set_style_bg_opa(panel,LV_OPA_COVER,0);lv_obj_set_style_border_color(panel,lv_color_hex(0x2cff05),0);lv_obj_set_style_border_width(panel,2,0);
 +    lv_obj_set_style_pad_all(panel,5,0);lv_obj_set_style_pad_row(panel,3,0);
 +    lv_obj_set_flex_flow(panel,LV_FLEX_FLOW_COLUMN);lv_obj_set_scroll_dir(panel,LV_DIR_VER);
-+    auto *title=lv_label_create(panel);lv_label_set_text(title,"PHANTOM | UPDATE 2.9.5");lv_obj_set_style_text_color(title,lv_color_hex(0x2cff05),0);lv_obj_set_style_text_font(title,&ui_font_montserrat_16,0);
++    auto *title=lv_label_create(panel);lv_label_set_text(title,technical?"PHANTOM | ADMIN 3.0.0":"PHANTOM | UPDATE 3.0.0");lv_obj_set_style_text_color(title,lv_color_hex(0x2cff05),0);lv_obj_set_style_text_font(title,&ui_font_montserrat_16,0);
 +    statusLabel=lv_label_create(panel);lv_obj_set_width(statusLabel,lv_pct(100));lv_label_set_long_mode(statusLabel,LV_LABEL_LONG_WRAP);lv_obj_set_style_text_color(statusLabel,lv_color_white(),0);lv_obj_set_style_text_font(statusLabel,&ui_font_montserrat_14,0);
 +    updateGroup=lv_group_create();
-+    // Keyboard and rotary focus: temporarily route all keypad/encoder devices to updater.
-+    // The usual touch screen remains functional. Restore on close.
 +    for(auto *d=lv_indev_get_next(nullptr);d;d=lv_indev_get_next(d)){if(lv_indev_get_type(d)==LV_INDEV_TYPE_KEYPAD||lv_indev_get_type(d)==LV_INDEV_TYPE_ENCODER){previousGroups.emplace_back(d,lv_indev_get_group(d));lv_indev_set_group(d,updateGroup);}}
-+    const char *names[]={"STABLE PRÜFEN","BETA PRÜFEN","SD PRÜFEN","INSTALLIEREN (LANG)","SCHLÜSSEL SD (LANG)","BESTÄTIGEN (LANG)","ROLLBACK (LANG)","ZURÜCK"};
-+    for(int i=0;i<8;i++){auto *b=lv_button_create(panel);lv_obj_set_size(b,lv_pct(100),28);lv_obj_set_style_bg_color(b,lv_color_hex(0x171717),0);lv_obj_set_style_border_color(b,lv_color_hex(0x2cff05),0);lv_obj_set_style_border_width(b,1,0);auto *l=lv_label_create(b);lv_label_set_text(l,names[i]);lv_obj_set_style_text_color(l,lv_color_white(),0);lv_obj_set_style_text_font(l,&ui_font_montserrat_14,0);lv_obj_center(l);lv_group_add_obj(updateGroup,b);buttons.push_back(b);lv_obj_add_event_cb(b,action,(i>=3&&i<=6)?LV_EVENT_LONG_PRESSED:LV_EVENT_CLICKED,(void*)(uintptr_t)i);}
-+    ticker=lv_timer_create(tick,250,nullptr);tick(nullptr);
++    auto add=[&](Command cmd,const char *name,bool hold=false){
++        auto *b=lv_button_create(panel);lv_obj_set_size(b,lv_pct(100),28);lv_obj_set_style_bg_color(b,lv_color_hex(cmd==Install?0x2cff05:0x171717),0);lv_obj_set_style_border_color(b,lv_color_hex(0x2cff05),0);lv_obj_set_style_border_width(b,1,0);
++        auto *l=lv_label_create(b);lv_label_set_text(l,name);lv_obj_set_style_text_color(l,cmd==Install?lv_color_black():lv_color_white(),0);lv_obj_set_style_text_font(l,&ui_font_montserrat_14,0);lv_obj_center(l);lv_group_add_obj(updateGroup,b);buttons.emplace_back(cmd,b);
++        lv_obj_add_event_cb(b,action,hold?LV_EVENT_LONG_PRESSED:LV_EVENT_CLICKED,(void*)(uintptr_t)cmd);
++    };
++    if(pending()){add(Accept,"UPDATE BESTÄTIGEN");add(Rollback,"ROLLBACK (LANG)",true);}
++    else {
++        add(CheckStable,"NORMALES UPDATE PRÜFEN");
++        if(technical){add(CheckBeta,"BETA-UPDATE PRÜFEN");add(CheckSD,"SD PRÜFEN");}
++        add(Install,technical?"INSTALLIEREN (LANG)":"JETZT AKTUALISIEREN",technical);
++        if(technical){add(ToggleAuto,"AUTO-PRÜFUNG");add(Diagnose,"VERBINDUNGSDIAGNOSE");add(Trust,"SCHLÜSSEL SD (LANG)",true);}
++    }
++    add(Close,"SPÄTER / ZURÜCK");tick(nullptr);
 +}
 +}
 +#else
 +#include "graphics/view/TFT/PhantomUpdate.h"
-+namespace phantom {void openUpdater(IStorage*,std::function<bool()>){}}
++namespace phantom {void beginUpdater(IStorage*,std::function<bool()>,std::function<bool()>,lv_obj_t*){} void openUpdater(bool){}}
 +#endif
 diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTView_320x240.cpp
-index 1e32a19..524ec6b 100644
+index 1e32a19..a599260 100644
 --- a/source/graphics/TFT/TFTView_320x240.cpp
 +++ b/source/graphics/TFT/TFTView_320x240.cpp
 @@ -1,3 +1,4 @@
@@ -4522,7 +4658,7 @@ index 1e32a19..524ec6b 100644
          lv_obj_set_hidden(objects.firmware_label, true);
      } else {
 -        lv_label_set_text(objects.firmware_label, firmware_version);
-+        lv_label_set_text_static(objects.firmware_label, "PHANTOM MESH 2.9.5");
++        lv_label_set_text_static(objects.firmware_label, "PHANTOM MESH 3.0.0");
      }
  
      time(&lastrun60);
@@ -4570,7 +4706,7 @@ index 1e32a19..524ec6b 100644
      ui_set_active(objects.home_button, objects.home_panel, objects.top_panel);
  
      // user data
-@@ -786,6 +810,8 @@ void TFTView_320x240::init_screens(void)
+@@ -786,8 +810,13 @@ void TFTView_320x240::init_screens(void)
      objects.home_memory_button->user_data = (void *)0;
  
      updateFreeMem();
@@ -4578,8 +4714,13 @@ index 1e32a19..524ec6b 100644
 +    refreshEmergency(true);
  
      screensInitialised = true;
++#if defined(T_DECK) && defined(ARDUINO_ARCH_ESP32)
++    phantom::beginUpdater(storage,[this](){return adminUnlocked&&!screenLocked;},[this](){return screensInitialised&&!screenLocked;},phantomDashboard.homeUpdate);
++#endif
      state = MeshtasticView::eInitDone;
-@@ -968,6 +994,15 @@ void TFTView_320x240::restoreActivePanelFocus(void)
+     ILOG_DEBUG("TFTView_320x240 init done.");
+ }
+@@ -968,6 +997,15 @@ void TFTView_320x240::restoreActivePanelFocus(void)
   */
  void TFTView_320x240::showActivePanel(lv_obj_t *b, lv_obj_t *p, lv_obj_t *tp)
  {
@@ -4595,7 +4736,7 @@ index 1e32a19..524ec6b 100644
      if (activeButton) {
          lv_obj_set_style_border_width(activeButton, 0, LV_PART_MAIN);
          if (Themes::get() == Themes::eDark)
-@@ -1006,6 +1041,10 @@ void TFTView_320x240::showActivePanel(lv_obj_t *b, lv_obj_t *p, lv_obj_t *tp)
+@@ -1006,6 +1044,10 @@ void TFTView_320x240::showActivePanel(lv_obj_t *b, lv_obj_t *p, lv_obj_t *tp)
          }
      }
  
@@ -4606,7 +4747,7 @@ index 1e32a19..524ec6b 100644
      lv_obj_set_hidden(p, false);
      if (p == objects.messages_panel)
          renderChat(activeMsgContainer);
-@@ -1026,11 +1065,17 @@ void TFTView_320x240::showActivePanel(lv_obj_t *b, lv_obj_t *p, lv_obj_t *tp)
+@@ -1026,11 +1068,17 @@ void TFTView_320x240::showActivePanel(lv_obj_t *b, lv_obj_t *p, lv_obj_t *tp)
  
      activeButton = b;
      activePanel = p;
@@ -4625,7 +4766,7 @@ index 1e32a19..524ec6b 100644
      activeSettings = eNone;
  }
  
-@@ -1056,9 +1101,11 @@ void TFTView_320x240::previewMainButton(lv_obj_t *button)
+@@ -1056,9 +1104,11 @@ void TFTView_320x240::previewMainButton(lv_obj_t *button)
      } else if (button == objects.map_button) {
          showActivePanel(button, objects.map_panel, objects.top_map_panel);
          loadMap();
@@ -4639,7 +4780,7 @@ index 1e32a19..524ec6b 100644
      }
  }
  
-@@ -1107,7 +1154,22 @@ void TFTView_320x240::enterProgrammingMode(void)
+@@ -1107,7 +1157,22 @@ void TFTView_320x240::enterProgrammingMode(void)
          lv_obj_set_hidden(objects.bluetooth_button, false);
          lv_group_add_obj(lv_group_get_default(), objects.bluetooth_button);
          lv_group_focus_obj(objects.bluetooth_button);
@@ -4663,7 +4804,7 @@ index 1e32a19..524ec6b 100644
          ILOG_INFO("### MUI programming mode entered (nodeId=!%08x) ###", ownNode);
      }
  }
-@@ -1143,13 +1205,19 @@ void TFTView_320x240::apply_hotfix(void)
+@@ -1143,13 +1208,20 @@ void TFTView_320x240::apply_hotfix(void)
          lv_group_remove_obj(objects.settings_button);
  
          lv_group_add_obj(groups.mainButtons, objects.home_button);
@@ -4681,11 +4822,12 @@ index 1e32a19..524ec6b 100644
  
          if (defaultPanelGroup) {
 +            for (const auto &card : phantomDashboard.cards) lv_group_remove_obj(card.button);
++            lv_group_add_obj(defaultPanelGroup,phantomDashboard.homeUpdate);
 +            for (const auto &card : phantomDashboard.cards) lv_group_add_obj(defaultPanelGroup, card.button);
              // These live on non-active screens and should never be reached by keyboard NEXT/PREV traversal.
              lv_group_remove_obj(objects.bluetooth_button);
              lv_group_remove_obj(objects.boot_logo_button);
-@@ -1209,8 +1277,7 @@ void TFTView_320x240::apply_hotfix(void)
+@@ -1209,8 +1281,7 @@ void TFTView_320x240::apply_hotfix(void)
      }
  
      NavigationPanelLayout::configure(objects.button_panel,
@@ -4695,7 +4837,7 @@ index 1e32a19..524ec6b 100644
                                       navigationScrollbarMode);
  
      // On wide displays the button bar stops growing at its max width while the generated panels still start at 12%,
-@@ -1271,6 +1338,7 @@ void TFTView_320x240::apply_hotfix(void)
+@@ -1271,6 +1342,7 @@ void TFTView_320x240::apply_hotfix(void)
      lv_obj_set_hidden(objects.detector_start_button_panel, false);
  
      lv_textarea_set_placeholder_text(objects.message_input_area, _("Enter Text ..."));
@@ -4703,15 +4845,15 @@ index 1e32a19..524ec6b 100644
      lv_textarea_set_placeholder_text(objects.nodes_filter_name_area, _("!Enter Filter ..."));
      lv_textarea_set_placeholder_text(objects.nodes_hl_name_area, _("Enter Filter ..."));
  
-@@ -1371,6 +1439,7 @@ void TFTView_320x240::apply_hotfix(void)
+@@ -1371,6 +1443,7 @@ void TFTView_320x240::apply_hotfix(void)
          return obj;
      };
  
-+    createLabel(objects.settings_about_panel, "PHANTOM MESH 2.9.5\nOTA EDITION\nPhilipp Herrmann\nUnofficial custom firmware");
++    createLabel(objects.settings_about_panel, "PHANTOM MESH 3.0.0\nOTA EDITION\nPhilipp Herrmann\nUnofficial custom firmware");
      char fw[128];
      snprintf(fw, sizeof(fw), ABOUT_FIRMWARE_TEXT, firmware_version);
      createLabel(objects.settings_about_panel, fw);
-@@ -1417,6 +1486,8 @@ void TFTView_320x240::updateTheme(void)
+@@ -1417,6 +1490,8 @@ void TFTView_320x240::updateTheme(void)
              updateGroupChannel(i);
      }
  
@@ -4720,7 +4862,7 @@ index 1e32a19..524ec6b 100644
      // Re-apply PRESSED-state override after every theme change. Themes::initStyles() resets
      // shared style objects, so the per-object local override must be refreshed here.
      // Without this, a gap touch on nodes_panel (between child buttons) resolves to the
-@@ -1435,6 +1506,7 @@ void TFTView_320x240::updateTheme(void)
+@@ -1435,6 +1510,7 @@ void TFTView_320x240::updateTheme(void)
      }
  }
  
@@ -4728,7 +4870,7 @@ index 1e32a19..524ec6b 100644
  void TFTView_320x240::ui_events_init(void)
  {
      // just a test to implement callback via non-static lambda function
-@@ -1442,9 +1514,10 @@ void TFTView_320x240::ui_events_init(void)
+@@ -1442,9 +1518,10 @@ void TFTView_320x240::ui_events_init(void)
          lv_event_code_t event_code = lv_event_get_code(e);
          if (event_code == LV_EVENT_CLICKED && THIS->activeSettings == eNone) {
              TFTView_320x240 &view = *static_cast<TFTView_320x240 *>(e->user_data);
@@ -4740,7 +4882,7 @@ index 1e32a19..524ec6b 100644
                  // force re-sync with node
                  THIS->controller->setConfigRequested(true);
                  THIS->notifyResync(true);
-@@ -1459,8 +1532,25 @@ void TFTView_320x240::ui_events_init(void)
+@@ -1459,8 +1536,25 @@ void TFTView_320x240::ui_events_init(void)
      lv_obj_add_event_cb(objects.messages_button, this->ui_event_MessagesButton, LV_EVENT_ALL, NULL);
      lv_obj_add_event_cb(objects.map_button, this->ui_event_MapButton, LV_EVENT_ALL, NULL);
      lv_obj_add_event_cb(objects.settings_button, this->ui_event_SettingsButton, LV_EVENT_ALL, NULL);
@@ -4767,7 +4909,7 @@ index 1e32a19..524ec6b 100644
          lv_obj_add_event_cb(button, ui_event_MainButtonFocused, LV_EVENT_FOCUSED, NULL);
  
      lv_obj_add_event_cb(objects.button_panel, this->ui_event_ButtonPanel, LV_EVENT_KEY, NULL);
-@@ -1477,6 +1567,12 @@ void TFTView_320x240::ui_events_init(void)
+@@ -1477,6 +1571,12 @@ void TFTView_320x240::ui_events_init(void)
      lv_obj_add_event_cb(objects.home_lora_button, this->ui_event_LoRaButton, LV_EVENT_LONG_PRESSED, NULL);
      lv_obj_add_event_cb(objects.home_bell_button, this->ui_event_BellButton, LV_EVENT_ALL, NULL);
      lv_obj_add_event_cb(objects.home_location_button, this->ui_event_LocationButton, LV_EVENT_LONG_PRESSED, NULL);
@@ -4780,10 +4922,11 @@ index 1e32a19..524ec6b 100644
      lv_obj_add_event_cb(objects.home_wlan_button, this->ui_event_WLANButton, LV_EVENT_LONG_PRESSED, NULL);
      lv_obj_add_event_cb(objects.home_mqtt_button, this->ui_event_MQTTButton, LV_EVENT_ALL, NULL);
      lv_obj_add_event_cb(objects.home_transfer_button, this->ui_event_home_transfer_button, LV_EVENT_LONG_PRESSED, NULL);
-@@ -1542,7 +1638,141 @@ void TFTView_320x240::ui_events_init(void)
+@@ -1542,7 +1642,142 @@ void TFTView_320x240::ui_events_init(void)
      lv_obj_add_event_cb(objects.setup_user_short_textarea, ui_event_textarea_edit_mode, LV_EVENT_ALL, NULL);
      lv_obj_add_event_cb(objects.setup_user_long_textarea, ui_event_textarea_edit_mode, LV_EVENT_ALL, NULL);
  
++    lv_obj_add_event_cb(phantomDashboard.homeUpdate,[](lv_event_t *e){phantom::openUpdater(false);},LV_EVENT_CLICKED,nullptr);
 +    lv_obj_add_event_cb(phantomDashboard.homeQuick,[](lv_event_t *e){
 +        auto *v=static_cast<TFTView_320x240 *>(lv_event_get_user_data(e));
 +        if(v->activeSettings==eNone&&!screenLocked) {v->ui_set_active(v->phantomDashboard.emergencyButton,v->phantomDashboard.emergencyPanel,v->phantomDashboard.emergencyTop);}
@@ -4922,7 +5065,7 @@ index 1e32a19..524ec6b 100644
      lv_obj_add_event_cb(objects.basic_settings_user_button, ui_event_user_button, LV_EVENT_CLICKED, NULL);
      lv_obj_add_event_cb(objects.basic_settings_role_button, ui_event_role_button, LV_EVENT_CLICKED, NULL);
      lv_obj_add_event_cb(objects.basic_settings_region_button, ui_event_region_button, LV_EVENT_CLICKED, NULL);
-@@ -1724,10 +1954,14 @@ void TFTView_320x240::ui_events_init(void)
+@@ -1724,10 +1959,14 @@ void TFTView_320x240::ui_events_init(void)
          const lv_event_code_t code = lv_event_get_code(e);
          if (code == LV_EVENT_SCREEN_LOAD_START) {
              lv_group_add_obj(groups.mainButtons, objects.home_button);
@@ -4940,7 +5083,7 @@ index 1e32a19..524ec6b 100644
              lv_group_add_obj(groups.mainButtons, objects.settings_button);
              lv_obj_t *btn = THIS->lastMainButton ? THIS->lastMainButton : objects.home_button;
              lv_group_focus_obj(btn);
-@@ -1827,18 +2061,17 @@ void TFTView_320x240::ui_event_LogoButton(lv_event_t *e)
+@@ -1827,18 +2066,17 @@ void TFTView_320x240::ui_event_LogoButton(lv_event_t *e)
  
  void TFTView_320x240::ui_event_BluetoothButton(lv_event_t *e)
  {
@@ -4969,7 +5112,7 @@ index 1e32a19..524ec6b 100644
  }
  
  void TFTView_320x240::ui_event_NodesButton(lv_event_t *e)
-@@ -1851,6 +2084,7 @@ void TFTView_320x240::ui_event_NodesButton(lv_event_t *e)
+@@ -1851,6 +2089,7 @@ void TFTView_320x240::ui_event_NodesButton(lv_event_t *e)
              ignoreClicked = false;
              return;
          }
@@ -4977,7 +5120,7 @@ index 1e32a19..524ec6b 100644
          THIS->ui_set_active(objects.nodes_button, objects.nodes_panel, objects.top_nodes_panel);
          if (filterNeedsUpdate) {
              THIS->updateNodesFiltered(true);
-@@ -1861,7 +2095,7 @@ void TFTView_320x240::ui_event_NodesButton(lv_event_t *e)
+@@ -1861,7 +2100,7 @@ void TFTView_320x240::ui_event_NodesButton(lv_event_t *e)
              }
              filterNeedsUpdate = false;
          }
@@ -4986,7 +5129,7 @@ index 1e32a19..524ec6b 100644
          filterNeedsUpdate = true;
          ignoreClicked = true;
          THIS->ui_set_active(objects.nodes_button, objects.node_options_panel, objects.top_node_options_panel);
-@@ -1882,6 +2116,7 @@ void TFTView_320x240::ui_event_NodeButton(lv_event_t *e)
+@@ -1882,6 +2121,7 @@ void TFTView_320x240::ui_event_NodeButton(lv_event_t *e)
  
  void TFTView_320x240::ui_event_GroupsButton(lv_event_t *e)
  {
@@ -4994,7 +5137,7 @@ index 1e32a19..524ec6b 100644
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_CLICKED && THIS->activeSettings == eNone) {
          THIS->ui_set_active(objects.groups_button, objects.groups_panel, objects.top_groups_panel);
-@@ -1890,6 +2125,7 @@ void TFTView_320x240::ui_event_GroupsButton(lv_event_t *e)
+@@ -1890,6 +2130,7 @@ void TFTView_320x240::ui_event_GroupsButton(lv_event_t *e)
  
  void TFTView_320x240::ui_event_ChannelButton(lv_event_t *e)
  {
@@ -5002,7 +5145,7 @@ index 1e32a19..524ec6b 100644
      static bool ignoreClicked = false;
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_CLICKED && THIS->activeSettings == eNone) {
-@@ -1958,7 +2194,29 @@ void TFTView_320x240::ui_event_ScreenKey(lv_event_t *e)
+@@ -1958,7 +2199,29 @@ void TFTView_320x240::ui_event_ScreenKey(lv_event_t *e)
              return;
          }
  
@@ -5033,7 +5176,7 @@ index 1e32a19..524ec6b 100644
              // leave reboot screen
              if (THIS->activeSettings == eReboot) {
                  lv_obj_send_event(objects.cancel_reboot_button, LV_EVENT_CLICKED, nullptr);
-@@ -2281,6 +2539,7 @@ void TFTView_320x240::ui_event_MapButton(lv_event_t *e)
+@@ -2281,6 +2544,7 @@ void TFTView_320x240::ui_event_MapButton(lv_event_t *e)
              ignoreClicked = false;
              return;
          }
@@ -5041,7 +5184,7 @@ index 1e32a19..524ec6b 100644
          // from the button menu the (previewed) map is entered instead of toggling its controls
          const bool fromButtonMenu =
              THIS->inputdriver->hasKeyboardDevice() && lv_indev_get_group(THIS->inputdriver->getKeyboard()) == groups.mainButtons;
-@@ -2294,7 +2553,13 @@ void TFTView_320x240::ui_event_MapButton(lv_event_t *e)
+@@ -2294,7 +2558,13 @@ void TFTView_320x240::ui_event_MapButton(lv_event_t *e)
              THIS->loadMap();
          }
          lv_obj_set_hidden(objects.map_osd_panel, true);
@@ -5056,7 +5199,7 @@ index 1e32a19..524ec6b 100644
          input_policy::InputContextState::instance().setFocusSemantic(input_policy::FocusSemantic::Unknown);
          lv_obj_set_hidden(objects.map_osd_panel, false);
          THIS->setInputGroup(THIS->defaultPanelGroup);
-@@ -2305,29 +2570,15 @@ void TFTView_320x240::ui_event_MapButton(lv_event_t *e)
+@@ -2305,29 +2575,15 @@ void TFTView_320x240::ui_event_MapButton(lv_event_t *e)
  
  void TFTView_320x240::ui_event_SettingsButton(lv_event_t *e)
  {
@@ -5095,7 +5238,7 @@ index 1e32a19..524ec6b 100644
      }
  }
  
-@@ -2450,10 +2701,10 @@ void TFTView_320x240::ui_event_OnlineNodesButton(lv_event_t *e)
+@@ -2450,10 +2706,10 @@ void TFTView_320x240::ui_event_OnlineNodesButton(lv_event_t *e)
              ignoreClicked = false;
              return;
          }
@@ -5108,7 +5251,7 @@ index 1e32a19..524ec6b 100644
          // reset all filters
          lv_obj_set_state(objects.nodes_filter_unknown_switch, LV_STATE_CHECKED, false);
          lv_obj_set_state(objects.nodes_filter_offline_switch, LV_STATE_CHECKED, false);
-@@ -2471,6 +2722,7 @@ void TFTView_320x240::ui_event_OnlineNodesButton(lv_event_t *e)
+@@ -2471,6 +2727,7 @@ void TFTView_320x240::ui_event_OnlineNodesButton(lv_event_t *e)
  
  void TFTView_320x240::ui_event_TimeButton(lv_event_t *e)
  {
@@ -5116,7 +5259,7 @@ index 1e32a19..524ec6b 100644
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_CLICKED) {
          // toggle date/time <-> uptime display
-@@ -2482,6 +2734,7 @@ void TFTView_320x240::ui_event_TimeButton(lv_event_t *e)
+@@ -2482,6 +2739,7 @@ void TFTView_320x240::ui_event_TimeButton(lv_event_t *e)
  
  void TFTView_320x240::ui_event_LoRaButton(lv_event_t *e)
  {
@@ -5124,7 +5267,7 @@ index 1e32a19..524ec6b 100644
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_LONG_PRESSED && THIS->db.config.has_lora) {
          // toggle lora tx on/off
-@@ -2533,6 +2786,7 @@ void TFTView_320x240::ui_event_BellButton(lv_event_t *e)
+@@ -2533,6 +2791,7 @@ void TFTView_320x240::ui_event_BellButton(lv_event_t *e)
  
  void TFTView_320x240::ui_event_LocationButton(lv_event_t *e)
  {
@@ -5132,7 +5275,7 @@ index 1e32a19..524ec6b 100644
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_PRESSED && THIS->configComplete) {
          // TODO: figure out if there is a way to enabled GPS without a reboot (ala triple-click)
-@@ -2546,10 +2800,10 @@ void TFTView_320x240::ui_event_LocationButton(lv_event_t *e)
+@@ -2546,10 +2805,10 @@ void TFTView_320x240::ui_event_LocationButton(lv_event_t *e)
          objects.home_location_button->user_data = (void *)(1 - toggle);
  
          meshtastic_Config_PositionConfig &position = THIS->db.config.position;
@@ -5145,7 +5288,7 @@ index 1e32a19..524ec6b 100644
          }
          Themes::recolorButton(objects.home_location_button,
                                position.gps_mode == meshtastic_Config_PositionConfig_GpsMode_ENABLED);
-@@ -2560,6 +2814,7 @@ void TFTView_320x240::ui_event_LocationButton(lv_event_t *e)
+@@ -2560,6 +2819,7 @@ void TFTView_320x240::ui_event_LocationButton(lv_event_t *e)
  
  void TFTView_320x240::ui_event_WLANButton(lv_event_t *e)
  {
@@ -5153,7 +5296,7 @@ index 1e32a19..524ec6b 100644
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_LONG_PRESSED && THIS->db.config.has_network) {
          if ((THIS->db.config.network.wifi_ssid[0] == '\0' || THIS->db.config.network.wifi_psk[0] == '\0') &&
-@@ -2570,7 +2825,8 @@ void TFTView_320x240::ui_event_WLANButton(lv_event_t *e)
+@@ -2570,7 +2830,8 @@ void TFTView_320x240::ui_event_WLANButton(lv_event_t *e)
              lv_textarea_set_text(objects.settings_wifi_password_textarea, THIS->db.config.network.wifi_psk);
              lv_obj_set_hidden(objects.settings_wifi_panel, false);
              lv_group_focus_obj(objects.settings_wifi_ssid_textarea);
@@ -5163,7 +5306,7 @@ index 1e32a19..524ec6b 100644
              lv_obj_remove_state(objects.home_wlan_button, LV_STATE_PRESSED);
              THIS->activeSettings = eWifi;
          } else {
-@@ -2588,6 +2844,7 @@ void TFTView_320x240::ui_event_WLANButton(lv_event_t *e)
+@@ -2588,6 +2849,7 @@ void TFTView_320x240::ui_event_WLANButton(lv_event_t *e)
  
  void TFTView_320x240::ui_event_MQTTButton(lv_event_t *e)
  {
@@ -5171,7 +5314,7 @@ index 1e32a19..524ec6b 100644
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_LONG_PRESSED && THIS->configComplete) {
          // toggle MQTT on/off
-@@ -2604,6 +2861,7 @@ void TFTView_320x240::ui_event_MQTTButton(lv_event_t *e)
+@@ -2604,6 +2866,7 @@ void TFTView_320x240::ui_event_MQTTButton(lv_event_t *e)
  
  void TFTView_320x240::ui_event_home_transfer_button(lv_event_t *e)
  {
@@ -5179,7 +5322,7 @@ index 1e32a19..524ec6b 100644
  #if defined(HAS_SDCARD) && !defined(ARCH_PORTDUINO)
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_LONG_PRESSED) {
-@@ -2632,7 +2890,8 @@ void TFTView_320x240::ui_event_home_transfer_button(lv_event_t *e)
+@@ -2632,7 +2895,8 @@ void TFTView_320x240::ui_event_home_transfer_button(lv_event_t *e)
              // enter password dialog
              lv_obj_set_hidden(objects.home_ftp_password_panel, false);
              THIS->activeSettings = eFtpPassword;
@@ -5189,7 +5332,7 @@ index 1e32a19..524ec6b 100644
              lv_group_focus_obj(objects.home_ftp_password_text_area);
          } else {
              // switch ftp server off
-@@ -2692,6 +2951,7 @@ void TFTView_320x240::toggleFtpServer(void)
+@@ -2692,6 +2956,7 @@ void TFTView_320x240::toggleFtpServer(void)
  
  void TFTView_320x240::ui_event_SDCardButton(lv_event_t *e)
  {
@@ -5197,7 +5340,7 @@ index 1e32a19..524ec6b 100644
      static bool ignoreClicked = false;
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_CLICKED) {
-@@ -2715,6 +2975,7 @@ void TFTView_320x240::ui_event_SDCardButton(lv_event_t *e)
+@@ -2715,6 +2980,7 @@ void TFTView_320x240::ui_event_SDCardButton(lv_event_t *e)
  
  void TFTView_320x240::ui_event_MemoryButton(lv_event_t *e)
  {
@@ -5205,7 +5348,7 @@ index 1e32a19..524ec6b 100644
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_CLICKED) {
          // toggle memory display updates
-@@ -2730,6 +2991,7 @@ void TFTView_320x240::ui_event_MemoryButton(lv_event_t *e)
+@@ -2730,6 +2996,7 @@ void TFTView_320x240::ui_event_MemoryButton(lv_event_t *e)
  
  void TFTView_320x240::ui_event_QrButton(lv_event_t *e)
  {
@@ -5213,7 +5356,7 @@ index 1e32a19..524ec6b 100644
      meshtastic_SharedContact contact{.node_num = THIS->ownNode, .has_user = true, .user = THIS->db.user, .should_ignore = false};
  
      meshtastic_Data_payload_t payload;
-@@ -2844,35 +3106,17 @@ void TFTView_320x240::ui_event_Keyboard(lv_event_t *e)
+@@ -2844,35 +3111,17 @@ void TFTView_320x240::ui_event_Keyboard(lv_event_t *e)
          lv_obj_t *kb = lv_event_get_target_obj(e);
          uint32_t btn_id = lv_keyboard_get_selected_button(kb);
  
@@ -5260,7 +5403,7 @@ index 1e32a19..524ec6b 100644
          }
      } else if (event_code == LV_EVENT_KEY) {
          const void *param = lv_event_get_param(e);
-@@ -2929,6 +3173,10 @@ void TFTView_320x240::ui_event_message_ready(lv_event_t *e)
+@@ -2929,6 +3178,10 @@ void TFTView_320x240::ui_event_message_ready(lv_event_t *e)
      if (event_code == LV_EVENT_READY) {
          char *txt = (char *)lv_textarea_get_text(objects.message_input_area);
          uint32_t len = strlen(txt);
@@ -5271,7 +5414,7 @@ index 1e32a19..524ec6b 100644
          if (len) {
              if (txt[len - 1] == ' ') { // use space+return combo to start new line in same message
                  lv_textarea_add_char(objects.message_input_area, CR_REPLACEMENT);
-@@ -2973,6 +3221,7 @@ void TFTView_320x240::ui_event_textarea_edit_mode(lv_event_t *e)
+@@ -2973,6 +3226,7 @@ void TFTView_320x240::ui_event_textarea_edit_mode(lv_event_t *e)
  
  void TFTView_320x240::ui_event_user_button(lv_event_t *e)
  {
@@ -5279,7 +5422,7 @@ index 1e32a19..524ec6b 100644
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_CLICKED && THIS->activeSettings == eNone) {
          lv_textarea_set_text(objects.settings_user_short_textarea, THIS->db.user.short_name);
-@@ -2987,6 +3236,7 @@ void TFTView_320x240::ui_event_user_button(lv_event_t *e)
+@@ -2987,6 +3241,7 @@ void TFTView_320x240::ui_event_user_button(lv_event_t *e)
  
  void TFTView_320x240::ui_event_role_button(lv_event_t *e)
  {
@@ -5287,7 +5430,7 @@ index 1e32a19..524ec6b 100644
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_CLICKED && THIS->activeSettings == eNone && THIS->db.config.has_device) {
          lv_dropdown_set_selected(objects.settings_device_role_dropdown, THIS->role2val(THIS->db.config.device.role));
-@@ -3000,6 +3250,7 @@ void TFTView_320x240::ui_event_role_button(lv_event_t *e)
+@@ -3000,6 +3255,7 @@ void TFTView_320x240::ui_event_role_button(lv_event_t *e)
  
  void TFTView_320x240::ui_event_region_button(lv_event_t *e)
  {
@@ -5295,7 +5438,7 @@ index 1e32a19..524ec6b 100644
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_CLICKED && THIS->activeSettings == eNone && THIS->db.config.has_lora) {
          lv_dropdown_set_selected(objects.settings_region_dropdown, THIS->region2val(THIS->db.config.lora.region));
-@@ -3013,6 +3264,7 @@ void TFTView_320x240::ui_event_region_button(lv_event_t *e)
+@@ -3013,6 +3269,7 @@ void TFTView_320x240::ui_event_region_button(lv_event_t *e)
  
  void TFTView_320x240::ui_event_preset_button(lv_event_t *e)
  {
@@ -5303,7 +5446,7 @@ index 1e32a19..524ec6b 100644
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_CLICKED && THIS->activeSettings == eNone && THIS->db.config.lora.use_preset) {
          THIS->activeSettings = eModemPreset;
-@@ -3036,6 +3288,7 @@ void TFTView_320x240::ui_event_preset_button(lv_event_t *e)
+@@ -3036,6 +3293,7 @@ void TFTView_320x240::ui_event_preset_button(lv_event_t *e)
  
  void TFTView_320x240::ui_event_wifi_button(lv_event_t *e)
  {
@@ -5311,7 +5454,7 @@ index 1e32a19..524ec6b 100644
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_CLICKED && THIS->db.config.has_network && THIS->activeSettings == eNone) {
          lv_textarea_set_text(objects.settings_wifi_ssid_textarea, THIS->db.config.network.wifi_ssid);
-@@ -3064,6 +3317,7 @@ void TFTView_320x240::ui_event_language_button(lv_event_t *e)
+@@ -3064,6 +3322,7 @@ void TFTView_320x240::ui_event_language_button(lv_event_t *e)
  
  void TFTView_320x240::ui_event_channel_button(lv_event_t *e)
  {
@@ -5319,7 +5462,7 @@ index 1e32a19..524ec6b 100644
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_CLICKED && THIS->activeSettings == eNone) {
          // primary channel is not necessarily channel[0], setup ui with primary on top
-@@ -3139,6 +3393,7 @@ void TFTView_320x240::ui_event_theme_button(lv_event_t *e)
+@@ -3139,6 +3398,7 @@ void TFTView_320x240::ui_event_theme_button(lv_event_t *e)
  
  void TFTView_320x240::ui_event_calibration_button(lv_event_t *e)
  {
@@ -5327,7 +5470,7 @@ index 1e32a19..524ec6b 100644
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_CLICKED) {
          lv_screen_load_anim(objects.calibration_screen, LV_SCR_LOAD_ANIM_NONE, 0, 0, false);
-@@ -3167,6 +3422,7 @@ void TFTView_320x240::ui_event_timeout_button(lv_event_t *e)
+@@ -3167,6 +3427,7 @@ void TFTView_320x240::ui_event_timeout_button(lv_event_t *e)
  
  void TFTView_320x240::ui_event_screen_lock_button(lv_event_t *e)
  {
@@ -5335,7 +5478,7 @@ index 1e32a19..524ec6b 100644
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_CLICKED && THIS->activeSettings == eNone) {
          char buf[10];
-@@ -3193,6 +3449,7 @@ void TFTView_320x240::ui_event_screen_lock_button(lv_event_t *e)
+@@ -3193,6 +3454,7 @@ void TFTView_320x240::ui_event_screen_lock_button(lv_event_t *e)
  
  void TFTView_320x240::ui_event_input_button(lv_event_t *e)
  {
@@ -5343,7 +5486,7 @@ index 1e32a19..524ec6b 100644
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_CLICKED && THIS->activeSettings == eNone) {
          std::vector<std::string> ptr_events = THIS->inputdriver->getPointerDevices();
-@@ -3256,6 +3513,7 @@ void TFTView_320x240::ui_event_alert_button(lv_event_t *e)
+@@ -3256,6 +3518,7 @@ void TFTView_320x240::ui_event_alert_button(lv_event_t *e)
  // backup & restore
  void TFTView_320x240::ui_event_backup_button(lv_event_t *e)
  {
@@ -5351,7 +5494,7 @@ index 1e32a19..524ec6b 100644
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_CLICKED && THIS->activeSettings == eNone) {
          lv_obj_set_hidden(objects.settings_backup_restore_panel, false);
-@@ -3269,6 +3527,7 @@ void TFTView_320x240::ui_event_backup_button(lv_event_t *e)
+@@ -3269,6 +3532,7 @@ void TFTView_320x240::ui_event_backup_button(lv_event_t *e)
  // configuration reset
  void TFTView_320x240::ui_event_reset_button(lv_event_t *e)
  {
@@ -5359,7 +5502,7 @@ index 1e32a19..524ec6b 100644
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_CLICKED && THIS->activeSettings == eNone) {
          lv_obj_set_hidden(objects.settings_reset_panel, false);
-@@ -3282,6 +3541,7 @@ void TFTView_320x240::ui_event_reset_button(lv_event_t *e)
+@@ -3282,6 +3546,7 @@ void TFTView_320x240::ui_event_reset_button(lv_event_t *e)
  // reboot / shutdown
  void TFTView_320x240::ui_event_reboot_button(lv_event_t *e)
  {
@@ -5367,7 +5510,7 @@ index 1e32a19..524ec6b 100644
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_CLICKED && THIS->activeSettings == eNone) {
          lv_obj_set_hidden(objects.boot_logo_button, false);
-@@ -3298,6 +3558,7 @@ void TFTView_320x240::ui_event_reboot_button(lv_event_t *e)
+@@ -3298,6 +3563,7 @@ void TFTView_320x240::ui_event_reboot_button(lv_event_t *e)
  
  void TFTView_320x240::ui_event_about_button(lv_event_t *e)
  {
@@ -5375,7 +5518,7 @@ index 1e32a19..524ec6b 100644
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_CLICKED && THIS->activeSettings == eNone) {
          THIS->ui_set_active(objects.settings_button, objects.settings_about_panel, objects.top_about_panel);
-@@ -3703,8 +3964,39 @@ void TFTView_320x240::ui_event_mapContrastSlider(lv_event_t *e)
+@@ -3703,8 +3969,39 @@ void TFTView_320x240::ui_event_mapContrastSlider(lv_event_t *e)
      lv_obj_set_style_opa(objects.raw_map_panel, ct, LV_PART_MAIN);
  }
  
@@ -5415,7 +5558,7 @@ index 1e32a19..524ec6b 100644
      static_assert(MapTileSettings::STYLE_NAME_MAX < sizeof(meshtastic_Map::style),
                    "map style must fit into meshtastic_Map.style");
      char style[MapTileSettings::TILE_STYLE_SIZE];
-@@ -3717,23 +4009,25 @@ void TFTView_320x240::ui_event_map_style_dropdown(lv_event_t *e)
+@@ -3717,23 +4014,25 @@ void TFTView_320x240::ui_event_map_style_dropdown(lv_event_t *e)
          THIS->showUrlInputArea(false);
          THIS->controller->storeUIConfig(THIS->db.uiConfig);
          lv_obj_set_hidden(objects.map_osd_panel, true);
@@ -5443,7 +5586,7 @@ index 1e32a19..524ec6b 100644
          lv_obj_set_style_border_color(objects.map_url_textarea, lv_color_hex(0xe0e0e0), LV_PART_MAIN | LV_STATE_DEFAULT);
          THIS->showUrlInputArea(true);
      } else {
-@@ -3751,6 +4045,7 @@ void TFTView_320x240::ui_event_map_url_dropdown(lv_event_t *e)
+@@ -3751,6 +4050,7 @@ void TFTView_320x240::ui_event_map_url_dropdown(lv_event_t *e)
   */
  void TFTView_320x240::ui_event_map_url_textarea(lv_event_t *e)
  {
@@ -5451,7 +5594,7 @@ index 1e32a19..524ec6b 100644
      lv_event_code_t event_code = lv_event_get_code(e);
      if (event_code == LV_EVENT_KEY) {
          uint32_t *key = (uint32_t *)lv_event_get_param(e);
-@@ -3772,7 +4067,12 @@ void TFTView_320x240::ui_event_map_url_textarea(lv_event_t *e)
+@@ -3772,7 +4072,12 @@ void TFTView_320x240::ui_event_map_url_textarea(lv_event_t *e)
                  if (strlen(style) > 0) {
                      defaultStyle = style;
                  }
@@ -5464,7 +5607,7 @@ index 1e32a19..524ec6b 100644
                  int entry = TileProvider::addTemplate("URL: " + defaultStyle, url);
                  TileProvider::selectTemplate(entry);
                  auto providers = TileProvider::providers();
-@@ -3781,8 +4081,14 @@ void TFTView_320x240::ui_event_map_url_textarea(lv_event_t *e)
+@@ -3781,8 +4086,14 @@ void TFTView_320x240::ui_event_map_url_textarea(lv_event_t *e)
                  if (THIS->storage) {
                      if (MapStorage::setUrlProvider(*THIS->storage, MapTileSettings::getPrefix(), defaultStyle.c_str(),
                                                     url.c_str())) {
@@ -5479,7 +5622,7 @@ index 1e32a19..524ec6b 100644
                      } else
                          ILOG_ERROR("failed to write %s/%s/.url: %s", MapTileSettings::getPrefix(), defaultStyle.c_str(),
                                     url.c_str());
-@@ -3793,7 +4099,7 @@ void TFTView_320x240::ui_event_map_url_textarea(lv_event_t *e)
+@@ -3793,7 +4104,7 @@ void TFTView_320x240::ui_event_map_url_textarea(lv_event_t *e)
                  THIS->attribution(url);
              } else {
                  ILOG_WARN("wrong user url: %s", url.c_str());
@@ -5488,7 +5631,7 @@ index 1e32a19..524ec6b 100644
                  MapTileSettings::setSaveOK(false);
              }
          } else {
-@@ -3813,8 +4119,12 @@ void TFTView_320x240::ui_event_mapNodeButton(lv_event_t *e)
+@@ -3813,8 +4124,12 @@ void TFTView_320x240::ui_event_mapNodeButton(lv_event_t *e)
          return;
  #endif
      // navigate to node in node list
@@ -5503,7 +5646,7 @@ index 1e32a19..524ec6b 100644
      if (THIS->nodeRecord(nodeNum)) {
          THIS->selectNode(nodeNum);
          THIS->ui_set_active(objects.nodes_button, objects.nodes_panel, objects.top_nodes_panel);
-@@ -3827,6 +4137,7 @@ void TFTView_320x240::ui_event_mapNodeButton(lv_event_t *e)
+@@ -3827,6 +4142,7 @@ void TFTView_320x240::ui_event_mapNodeButton(lv_event_t *e)
  void TFTView_320x240::showUrlInputArea(bool show)
  {
      if (show) {
@@ -5511,7 +5654,7 @@ index 1e32a19..524ec6b 100644
          lv_obj_set_hidden(objects.map_url_panel, false);
          lv_obj_set_hidden(objects.map_url_dropdown, true);
      } else {
-@@ -3837,6 +4148,7 @@ void TFTView_320x240::showUrlInputArea(bool show)
+@@ -3837,6 +4153,7 @@ void TFTView_320x240::showUrlInputArea(bool show)
  
  void TFTView_320x240::ui_event_chatNodeButton(lv_event_t *e)
  {
@@ -5519,7 +5662,7 @@ index 1e32a19..524ec6b 100644
      uint32_t nodeNum = (uintptr_t)e->user_data;
      if (THIS->nodeRecord(nodeNum)) {
          THIS->selectNode(nodeNum);
-@@ -4103,28 +4415,30 @@ void TFTView_320x240::loadMap(void)
+@@ -4103,28 +4420,30 @@ void TFTView_320x240::loadMap(void)
                      sortedLon.push_back(position.longitude);
                  }
              }
@@ -5571,7 +5714,7 @@ index 1e32a19..524ec6b 100644
          } else {
              // use default location @theBigBentern
              map->setZoom(3);
-@@ -4147,6 +4461,7 @@ void TFTView_320x240::loadMap(void)
+@@ -4147,6 +4466,7 @@ void TFTView_320x240::loadMap(void)
          updateLocationMap(map->getObjectsOnMap());
      }
  
@@ -5579,7 +5722,7 @@ index 1e32a19..524ec6b 100644
      publishMapFilter();
  
      if (storage) {
-@@ -4155,6 +4470,14 @@ void TFTView_320x240::loadMap(void)
+@@ -4155,6 +4475,14 @@ void TFTView_320x240::loadMap(void)
              map->setNoTileImage(&img_no_tile_image);
              MapTileSettings::setPrefix("/maps");
              std::set<std::string> mapStyles = MapStorage::loadMapStyles(*storage, MapTileSettings::getPrefix());
@@ -5594,7 +5737,7 @@ index 1e32a19..524ec6b 100644
              if (mapStyles.find("/map") != mapStyles.end()) {
                  // no styles found, but the /map directory, so use it
                  MapTileSettings::setPrefix("/map");
-@@ -4162,11 +4485,14 @@ void TFTView_320x240::loadMap(void)
+@@ -4162,11 +4490,14 @@ void TFTView_320x240::loadMap(void)
                  MapTileSettings::setPMTiles(false);
                  lv_obj_set_hidden(objects.map_style_dropdown, true);
                  lv_obj_set_hidden(objects.map_url_dropdown, true);
@@ -5609,7 +5752,7 @@ index 1e32a19..524ec6b 100644
                  lv_dropdown_clear_options(objects.map_style_dropdown);
                  lv_dropdown_clear_options(objects.map_url_dropdown);
                  for (auto it : mapStyles) {
-@@ -4217,15 +4543,16 @@ void TFTView_320x240::loadMap(void)
+@@ -4217,15 +4548,16 @@ void TFTView_320x240::loadMap(void)
  
                  MapTileSettings::setSaveOK(savedStyleOK); // allow SD save only for identical style
                  MapTileSettings::setPrefix("/maps");
@@ -5628,7 +5771,7 @@ index 1e32a19..524ec6b 100644
          showUrlInputArea(true);
          lv_dropdown_clear_options(objects.map_style_dropdown);
          lv_dropdown_clear_options(objects.map_url_dropdown);
-@@ -4343,6 +4670,12 @@ std::string TFTView_320x240::setUrlProvider(const char *style)
+@@ -4343,6 +4675,12 @@ std::string TFTView_320x240::setUrlProvider(const char *style)
          TileProvider::selectTemplate(entry);
          THIS->attribution(url);
      } else {
@@ -5641,7 +5784,7 @@ index 1e32a19..524ec6b 100644
          // no .url found for current style; add a <unset>> field if not exist
          ILOG_DEBUG("set provider url to %s", _(URL_UNSET));
          int32_t option = lv_dropdown_get_option_index(objects.map_url_dropdown, _(URL_UNSET));
-@@ -4916,7 +5249,7 @@ void TFTView_320x240::ui_event_statistics_table(lv_event_t *e)
+@@ -4916,7 +5254,7 @@ void TFTView_320x240::ui_event_statistics_table(lv_event_t *e)
          if (fill_draw_dsc) {
              uint32_t row = base_dsc->id1;
              if (row == 0) {
@@ -5650,7 +5793,7 @@ index 1e32a19..524ec6b 100644
              }
              // make every 2nd row grayish
              else {
-@@ -5343,7 +5676,7 @@ void TFTView_320x240::setTimeout(uint32_t timeout)
+@@ -5343,7 +5681,7 @@ void TFTView_320x240::setTimeout(uint32_t timeout)
      else
          lv_snprintf(buf, sizeof(buf), _("Screen Timeout: %ds"), timeout);
      lv_label_set_text(objects.basic_settings_timeout_label, buf);
@@ -5659,7 +5802,7 @@ index 1e32a19..524ec6b 100644
  }
  
  /**
-@@ -5354,7 +5687,7 @@ void TFTView_320x240::setBrightness(uint32_t brightness)
+@@ -5354,7 +5692,7 @@ void TFTView_320x240::setBrightness(uint32_t brightness)
      char buf[32];
      lv_snprintf(buf, sizeof(buf), _("Screen Brightness: %d%%"), uint16_t(round((brightness * 100) / 255.0)));
      lv_label_set_text(objects.basic_settings_brightness_label, buf);
@@ -5668,7 +5811,7 @@ index 1e32a19..524ec6b 100644
  }
  
  /**
-@@ -5626,7 +5959,8 @@ void TFTView_320x240::ui_event_ok(lv_event_t *e)
+@@ -5626,7 +5964,8 @@ void TFTView_320x240::ui_event_ok(lv_event_t *e)
                  return;
              lv_snprintf(buf, sizeof(buf), _("WiFi: %s"), ssid[0] ? ssid : _("<not set>"));
              lv_label_set_text(objects.basic_settings_wifi_label, buf);
@@ -5678,7 +5821,7 @@ index 1e32a19..524ec6b 100644
                  strcpy(THIS->db.config.network.wifi_ssid, ssid);
                  strcpy(THIS->db.config.network.wifi_psk, psk);
                  THIS->db.config.network.wifi_enabled = true;
-@@ -5863,9 +6197,14 @@ void TFTView_320x240::ui_event_ok(lv_event_t *e)
+@@ -5863,9 +6202,14 @@ void TFTView_320x240::ui_event_ok(lv_event_t *e)
          }
          case TFTView_320x240::eFtpPassword: {
              lv_obj_set_hidden(objects.home_ftp_password_panel, true);
@@ -5695,7 +5838,7 @@ index 1e32a19..524ec6b 100644
              return;
          }
          default:
-@@ -5924,8 +6263,8 @@ void TFTView_320x240::ui_event_cancel(lv_event_t *e)
+@@ -5924,8 +6268,8 @@ void TFTView_320x240::ui_event_cancel(lv_event_t *e)
          }
          case TFTView_320x240::eWifi: {
              lv_obj_set_hidden(objects.settings_wifi_panel, true);
@@ -5706,7 +5849,7 @@ index 1e32a19..524ec6b 100644
              break;
          }
          case TFTView_320x240::eLanguage: {
-@@ -5990,8 +6329,11 @@ void TFTView_320x240::ui_event_cancel(lv_event_t *e)
+@@ -5990,8 +6334,11 @@ void TFTView_320x240::ui_event_cancel(lv_event_t *e)
          }
          case TFTView_320x240::eFtpPassword: {
              lv_obj_set_hidden(objects.home_ftp_password_panel, true);
@@ -5720,7 +5863,7 @@ index 1e32a19..524ec6b 100644
              THIS->activeSettings = eNone;
              return;
          }
-@@ -6098,6 +6440,628 @@ void TFTView_320x240::showUserWidget(UserWidgetFunc createWidget)
+@@ -6098,6 +6445,629 @@ void TFTView_320x240::showUserWidget(UserWidgetFunc createWidget)
      createWidget(activeWidget, NULL, 0);
  }
  
@@ -5926,12 +6069,13 @@ index 1e32a19..524ec6b 100644
 +    if(action==A::OpenNotifications){showSettingsPage(A::NotificationsPage);return;}
 +    if(action==A::Back){if(adminUnlocked)backAdmin();else showSettingsPage(A::SetupPage);return;}
 +    if(action==A::BellMode) {lv_obj_send_event(objects.home_bell_button,LV_EVENT_CLICKED,nullptr);refreshSettingsValues();return;}
++    if(action==A::UserFirmwareUpdate){phantom::openUpdater(false);return;}
 +    if(!adminUnlocked)return;
 +    // Explicit, categorized access to the existing native actions.
 +    switch(action) {
 +    case A::FirmwareUpdate:
 +#if defined(T_DECK) && defined(ARDUINO_ARCH_ESP32)
-+        phantom::openUpdater(storage,[this](){return adminUnlocked&&!screenLocked;});
++        phantom::openUpdater(true);
 +#else
 +        messageAlert("OTA nur auf T-Deck LCD.",true);
 +#endif
@@ -6349,7 +6493,7 @@ index 1e32a19..524ec6b 100644
  void TFTView_320x240::handleAddMessage(char *msg)
  {
      // retrieve nodeNum + channel from activeMsgContainer
-@@ -6147,9 +7111,48 @@ void TFTView_320x240::addMessage(lv_obj_t *container, uint32_t msgTime, uint32_t
+@@ -6147,9 +7117,48 @@ void TFTView_320x240::addMessage(lv_obj_t *container, uint32_t msgTime, uint32_t
      entry.sent = true;
      entry.requestId = requestId;
      entry.status = status;
@@ -6398,7 +6542,7 @@ index 1e32a19..524ec6b 100644
  lv_obj_t *TFTView_320x240::createChatBubble(lv_obj_t *container, const ChatHistory::Entry &entry)
  {
      // Ensure all dynamically created widgets go to the panel content group
-@@ -6181,8 +7184,8 @@ lv_obj_t *TFTView_320x240::createChatBubble(lv_obj_t *container, const ChatHisto
+@@ -6181,8 +7190,8 @@ lv_obj_t *TFTView_320x240::createChatBubble(lv_obj_t *container, const ChatHisto
  #else
      lv_coord_t width = lv_text_get_width(buf, strlen(buf), &ui_font_montserrat_14, LV_TEXT_FLAG_NONE);
  #endif
@@ -6409,7 +6553,7 @@ index 1e32a19..524ec6b 100644
      lv_obj_set_height(textLabel, LV_SIZE_CONTENT);
      lv_obj_set_y(textLabel, 0);
      lv_obj_set_align(textLabel, entry.sent ? LV_ALIGN_RIGHT_MID : LV_ALIGN_LEFT_MID);
-@@ -6196,24 +7199,18 @@ lv_obj_t *TFTView_320x240::createChatBubble(lv_obj_t *container, const ChatHisto
+@@ -6196,24 +7205,18 @@ lv_obj_t *TFTView_320x240::createChatBubble(lv_obj_t *container, const ChatHisto
          add_style_chat_message_style(textLabel);
      } else {
          add_style_new_message_style(textLabel);
@@ -6446,7 +6590,7 @@ index 1e32a19..524ec6b 100644
      return hiddenPanel;
  }
  
-@@ -6492,6 +7489,7 @@ void TFTView_320x240::syncOwnNodeUser(const meshtastic_User &cfg)
+@@ -6492,6 +7495,7 @@ void TFTView_320x240::syncOwnNodeUser(const meshtastic_User &cfg)
      db.config.device.role = cfg.role;
  
      if (screensInitialised) {
@@ -6454,7 +6598,7 @@ index 1e32a19..524ec6b 100644
          char userLabel[64];
          lv_snprintf(userLabel, sizeof(userLabel), _("User name: %s"), cfg.short_name);
          lv_label_set_text(objects.basic_settings_user_label, userLabel);
-@@ -6526,6 +7524,7 @@ void TFTView_320x240::applyOwnUserNames(const char *userShort, const char *userL
+@@ -6526,6 +7530,7 @@ void TFTView_320x240::applyOwnUserNames(const char *userShort, const char *userL
      std::snprintf(db.long_name, sizeof(db.long_name), "%s", userLong);
      std::snprintf(db.user.short_name, sizeof(db.user.short_name), "%s", userShort);
      std::snprintf(db.user.long_name, sizeof(db.user.long_name), "%s", userLong);
@@ -6462,7 +6606,7 @@ index 1e32a19..524ec6b 100644
      notifyReboot(true);
  }
  
-@@ -6571,27 +7570,11 @@ void TFTView_320x240::updatePosition(uint32_t nodeNum, int32_t lat, int32_t lon,
+@@ -6571,27 +7576,11 @@ void TFTView_320x240::updatePosition(uint32_t nodeNum, int32_t lat, int32_t lon,
  {
      const NodePosition position{true, lat, lon, alt, sats, precision};
      const NodeMutation mutation = nodeStore.updatePosition(nodeNum, position);
@@ -6493,7 +6637,7 @@ index 1e32a19..524ec6b 100644
          lv_label_set_text(objects.home_location_label, buf);
          if (position.hasCoordinates()) {
              hasPosition = true;
-@@ -6618,6 +7601,7 @@ void TFTView_320x240::updatePosition(uint32_t nodeNum, int32_t lat, int32_t lon,
+@@ -6618,6 +7607,7 @@ void TFTView_320x240::updatePosition(uint32_t nodeNum, int32_t lat, int32_t lon,
  void TFTView_320x240::updateMetrics(uint32_t nodeNum, const meshtastic_DeviceMetrics &metrics)
  {
      const NodeMutation mutation = nodeStore.updateDeviceMetrics(nodeNum, metrics);
@@ -6501,7 +6645,7 @@ index 1e32a19..524ec6b 100644
  
      if (nodeNum == ownNode &&
          ((metrics.has_battery_level && metrics.battery_level != 0) || (metrics.has_voltage && metrics.voltage != 0))) {
-@@ -6691,15 +7675,19 @@ void TFTView_320x240::updateHopsAway(uint32_t nodeNum, uint8_t hopsAway)
+@@ -6691,15 +7681,19 @@ void TFTView_320x240::updateHopsAway(uint32_t nodeNum, uint8_t hopsAway)
  void TFTView_320x240::updateConnectionStatus(const meshtastic_DeviceConnectionStatus &status)
  {
      ILOG_DEBUG("connection status: has_wifi:%d has_status:%d", status.has_wifi, status.wifi.has_status);
@@ -6523,7 +6667,7 @@ index 1e32a19..524ec6b 100644
                  Themes::recolorText(objects.home_wlan_label, true);
                  if (status.wifi.status.is_connected) {
                      lv_obj_set_style_bg_image_src(objects.home_wlan_button, &img_home_wlan_button_image, LV_PART_MAIN);
-@@ -6718,6 +7706,7 @@ void TFTView_320x240::updateConnectionStatus(const meshtastic_DeviceConnectionSt
+@@ -6718,6 +7712,7 @@ void TFTView_320x240::updateConnectionStatus(const meshtastic_DeviceConnectionSt
                  ILOG_WARN("wifi has_status is false");
              }
          } else {
@@ -6531,7 +6675,7 @@ index 1e32a19..524ec6b 100644
              Themes::recolorButton(objects.home_wlan_button, false);
              Themes::recolorText(objects.home_wlan_label, false);
              if (status.wifi.status.is_mqtt_connected) {
-@@ -6735,6 +7724,8 @@ void TFTView_320x240::updateConnectionStatus(const meshtastic_DeviceConnectionSt
+@@ -6735,6 +7730,8 @@ void TFTView_320x240::updateConnectionStatus(const meshtastic_DeviceConnectionSt
      }
  
      if (status.has_bluetooth) {
@@ -6540,7 +6684,7 @@ index 1e32a19..524ec6b 100644
          if (db.config.bluetooth.enabled) {
              if (status.bluetooth.is_connected) {
                  char buf[20];
-@@ -6761,6 +7752,8 @@ void TFTView_320x240::updateConnectionStatus(const meshtastic_DeviceConnectionSt
+@@ -6761,6 +7758,8 @@ void TFTView_320x240::updateConnectionStatus(const meshtastic_DeviceConnectionSt
      }
  
      if (status.has_ethernet) {
@@ -6549,7 +6693,7 @@ index 1e32a19..524ec6b 100644
          if (status.ethernet.status.is_connected) {
              char buf[20];
              uint32_t mac = ownNode;
-@@ -6776,6 +7769,7 @@ void TFTView_320x240::updateConnectionStatus(const meshtastic_DeviceConnectionSt
+@@ -6776,6 +7775,7 @@ void TFTView_320x240::updateConnectionStatus(const meshtastic_DeviceConnectionSt
          lv_obj_set_hidden(objects.home_ethernet_label, true);
          lv_obj_set_hidden(objects.home_ethernet_button, true);
      }
@@ -6557,7 +6701,7 @@ index 1e32a19..524ec6b 100644
  }
  
  void TFTView_320x240::updateTransferStatus(void)
-@@ -6892,6 +7886,7 @@ void TFTView_320x240::handleResponse(uint32_t from, const uint32_t id, const mes
+@@ -6892,6 +7892,7 @@ void TFTView_320x240::handleResponse(uint32_t from, const uint32_t id, const mes
              if (req.type == ResponseHandler::TraceRouteRequest) {
                  handleTraceRouteResponse(routing);
              } else if (req.type == ResponseHandler::TextMessageRequest) {
@@ -6565,7 +6709,7 @@ index 1e32a19..524ec6b 100644
                  handleTextMessageResponse((uintptr_t)req.cookie, id, ack, false);
              } else if (req.type == ResponseHandler::PositionRequest) {
                  handlePositionResponse(from, id, p.rx_rssi, p.rx_snr, p.hop_limit == p.hop_start);
-@@ -6989,7 +7984,7 @@ void TFTView_320x240::handleTraceRouteResponse(const meshtastic_Routing &routing
+@@ -6989,7 +7990,7 @@ void TFTView_320x240::handleTraceRouteResponse(const meshtastic_Routing &routing
      } else {
          // we got a first ACK to our route request
          if (spinnerButton) {
@@ -6574,7 +6718,7 @@ index 1e32a19..524ec6b 100644
          }
      }
  }
-@@ -7124,6 +8119,32 @@ void TFTView_320x240::messageAlert(const char *alert, bool show)
+@@ -7124,6 +8125,32 @@ void TFTView_320x240::messageAlert(const char *alert, bool show)
   * @param id
   * @param ack
   */
@@ -6607,7 +6751,7 @@ index 1e32a19..524ec6b 100644
  void TFTView_320x240::handleTextMessageResponse(uint32_t channelOrNode, const uint32_t id, bool ack, bool err)
  {
      const bool final = err || ack || channelOrNode < c_max_channels;
-@@ -7148,15 +8169,14 @@ void TFTView_320x240::updateChatStatus(uint32_t channelOrNode, uint32_t id, LogM
+@@ -7148,15 +8175,14 @@ void TFTView_320x240::updateChatStatus(uint32_t channelOrNode, uint32_t id, LogM
          return;
      }
      auto history = chatHistories.find(msgContainer);
@@ -6630,7 +6774,7 @@ index 1e32a19..524ec6b 100644
      // go through all hiddenPanels and search for requestId
      uint16_t i = msgContainer->spec_attr->child_cnt;
      while (i-- > 0) {
-@@ -7165,11 +8185,7 @@ void TFTView_320x240::updateChatStatus(uint32_t channelOrNode, uint32_t id, LogM
+@@ -7165,11 +8191,7 @@ void TFTView_320x240::updateChatStatus(uint32_t channelOrNode, uint32_t id, LogM
          if (id && requestId == id) {
              // now give the textlabel border another color
              lv_obj_t *textLabel = panel->spec_attr->children[0];
@@ -6643,7 +6787,7 @@ index 1e32a19..524ec6b 100644
  
              // store message
              break;
-@@ -7192,6 +8208,10 @@ void TFTView_320x240::textMessageStatus(uint32_t requestId, LogMessage::MsgStatu
+@@ -7192,6 +8214,10 @@ void TFTView_320x240::textMessageStatus(uint32_t requestId, LogMessage::MsgStatu
  
  void TFTView_320x240::packetReceived(const meshtastic_MeshPacket &p)
  {
@@ -6654,7 +6798,7 @@ index 1e32a19..524ec6b 100644
      MeshtasticView::packetReceived(p);
  
      // try update time from packet
-@@ -7289,6 +8309,7 @@ void TFTView_320x240::screenSaving(bool enabled)
+@@ -7289,6 +8315,7 @@ void TFTView_320x240::screenSaving(bool enabled)
  {
      if (enabled) {
          pendingFocusRestoreOnMainLoad = false;
@@ -6662,7 +6806,7 @@ index 1e32a19..524ec6b 100644
          ILOG_DEBUG("showing blank screen");
          // switch the keyboard indev to mainButtons now; the SCREEN_LOAD_START handler will
          // add blank_screen_button to the group and focus it once the screen starts loading
-@@ -7331,6 +8352,8 @@ void TFTView_320x240::updateChannelConfig(const meshtastic_Channel &ch)
+@@ -7331,6 +8358,8 @@ void TFTView_320x240::updateChannelConfig(const meshtastic_Channel &ch)
                                              objects.channel_button3, objects.channel_button4, objects.channel_button5,
                                              objects.channel_button6, objects.channel_button7};
      db.channel[ch.index] = ch;
@@ -6671,7 +6815,7 @@ index 1e32a19..524ec6b 100644
  
      if (ch.role != meshtastic_Channel_Role_DISABLED) {
          setChannelName(ch);
-@@ -7348,13 +8371,13 @@ void TFTView_320x240::updateChannelConfig(const meshtastic_Channel &ch)
+@@ -7348,13 +8377,13 @@ void TFTView_320x240::updateChannelConfig(const meshtastic_Channel &ch)
  
          if (memcmp(ch.settings.psk.bytes, "\001\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000", 16) == 0) {
              lv_image_set_src(lockImage, &img_groups_key_image);
@@ -6688,7 +6832,7 @@ index 1e32a19..524ec6b 100644
          }
          lv_obj_set_width(lockImage, LV_SIZE_CONTENT);  /// 1
          lv_obj_set_height(lockImage, LV_SIZE_CONTENT); /// 1
-@@ -7398,7 +8421,7 @@ void TFTView_320x240::updateGroupChannel(uint8_t chId)
+@@ -7398,7 +8427,7 @@ void TFTView_320x240::updateGroupChannel(uint8_t chId)
  
      lv_obj_t *bellImage = lv_obj_get_child(btn[chId], 2);
      if (db.channel[chId].settings.module_settings.is_muted) {
@@ -6697,7 +6841,7 @@ index 1e32a19..524ec6b 100644
          lv_image_set_src(bellImage, &img_groups_bell_slash_image);
      } else {
          Themes::recolorImage(bellImage, true);
-@@ -7430,6 +8453,10 @@ void TFTView_320x240::updatePositionConfig(const meshtastic_Config_PositionConfi
+@@ -7430,6 +8459,10 @@ void TFTView_320x240::updatePositionConfig(const meshtastic_Config_PositionConfi
          Themes::recolorText(objects.home_location_label, !cfg.fixed_position);
      }
      Themes::recolorButton(objects.home_location_button, cfg.gps_mode == meshtastic_Config_PositionConfig_GpsMode_ENABLED);
@@ -6708,7 +6852,7 @@ index 1e32a19..524ec6b 100644
  }
  
  void TFTView_320x240::updatePowerConfig(const meshtastic_Config_PowerConfig &cfg)
-@@ -7925,6 +8952,7 @@ void TFTView_320x240::newMessage(uint32_t from, uint32_t to, uint8_t ch, const c
+@@ -7925,6 +8958,7 @@ void TFTView_320x240::newMessage(uint32_t from, uint32_t to, uint8_t ch, const c
      GroupGuard group_guard(defaultPanelGroup);
  
      ILOG_DEBUG("newMessage: from:0x%08x, to:0x%08x, ch:%d, time:%d", from, to, ch, msgTime);
@@ -6716,7 +6860,7 @@ index 1e32a19..524ec6b 100644
      int pos = 0;
      char buf[284]; // 237 + 4 + 40 + 2 + 1
      lv_obj_t *container = nullptr;
-@@ -7953,7 +8981,10 @@ void TFTView_320x240::newMessage(uint32_t from, uint32_t to, uint8_t ch, const c
+@@ -7953,7 +8987,10 @@ void TFTView_320x240::newMessage(uint32_t from, uint32_t to, uint8_t ch, const c
      sprintf(&buf[pos], "%s", msg);
  
      // place message into container
@@ -6728,7 +6872,7 @@ index 1e32a19..524ec6b 100644
  
      if (!restore) {
          // display msg popup if not already viewing the messages
-@@ -7961,7 +8992,7 @@ void TFTView_320x240::newMessage(uint32_t from, uint32_t to, uint8_t ch, const c
+@@ -7961,7 +8998,7 @@ void TFTView_320x240::newMessage(uint32_t from, uint32_t to, uint8_t ch, const c
              unreadMessages++;
              updateUnreadMessages();
              if (activePanel != objects.messages_panel && db.uiConfig.banner_enabled &&
@@ -6737,7 +6881,7 @@ index 1e32a19..524ec6b 100644
                  showMessagePopup(from, to, ch, nodeDisplayName(from) ? nodeDisplayName(from) : "");
              }
              lv_obj_set_hidden(container, true);
-@@ -7978,6 +9009,12 @@ void TFTView_320x240::newMessage(uint32_t from, uint32_t to, uint8_t ch, const c
+@@ -7978,6 +9015,12 @@ void TFTView_320x240::newMessage(uint32_t from, uint32_t to, uint8_t ch, const c
          if (container != activeMsgContainer)
              lv_obj_set_hidden(container, true);
      }
@@ -6750,7 +6894,7 @@ index 1e32a19..524ec6b 100644
  }
  
  /**
-@@ -7988,11 +9025,16 @@ void TFTView_320x240::newMessage(uint32_t from, uint32_t to, uint8_t ch, const c
+@@ -7988,11 +9031,16 @@ void TFTView_320x240::newMessage(uint32_t from, uint32_t to, uint8_t ch, const c
   * @param ch
   * @param msg
   */
@@ -6769,7 +6913,7 @@ index 1e32a19..524ec6b 100644
      appendChatEntry(container, std::move(entry));
  }
  
-@@ -8001,6 +9043,7 @@ void TFTView_320x240::newMessage(uint32_t nodeNum, lv_obj_t *container, uint8_t
+@@ -8001,6 +9049,7 @@ void TFTView_320x240::newMessage(uint32_t nodeNum, lv_obj_t *container, uint8_t
   */
  void TFTView_320x240::restoreMessage(const LogMessage &msg)
  {
@@ -6777,7 +6921,7 @@ index 1e32a19..524ec6b 100644
      //((uint8_t *)msg.bytes)[msg._size] = 0;
      // ILOG_DEBUG("restoring msg from:0x%08x, to:0x%08x, ch:%d, time:%d, status:%d, trash:%d, size:%d, '%s'", msg.from, msg.to,
      //           msg.ch, msg.time, (int)msg.status, msg.trashFlag, msg._size, msg.bytes);
-@@ -8090,7 +9133,7 @@ void TFTView_320x240::addChat(uint32_t from, uint32_t to, uint8_t ch)
+@@ -8090,7 +9139,7 @@ void TFTView_320x240::addChat(uint32_t from, uint32_t to, uint8_t ch)
      // ChatsButton
      lv_obj_t *chatBtn = lv_button_create(parent_obj);
      lv_obj_set_pos(chatBtn, 0, 0);
@@ -6786,7 +6930,7 @@ index 1e32a19..524ec6b 100644
      lv_obj_set_event_bubble(chatBtn, true);
      lv_obj_set_scroll_on_focus(chatBtn, true);
      lv_obj_set_scrollable(chatBtn, false);
-@@ -8098,9 +9141,9 @@ void TFTView_320x240::addChat(uint32_t from, uint32_t to, uint8_t ch)
+@@ -8098,9 +9147,9 @@ void TFTView_320x240::addChat(uint32_t from, uint32_t to, uint8_t ch)
      lv_obj_set_style_align(chatBtn, LV_ALIGN_TOP_MID, LV_PART_MAIN);
      lv_obj_set_style_border_color(chatBtn, colorMidGray, LV_PART_MAIN);
      lv_obj_set_style_border_width(chatBtn, 1, LV_PART_MAIN);
@@ -6799,7 +6943,7 @@ index 1e32a19..524ec6b 100644
      lv_obj_set_style_pad_left(chatBtn, 3, LV_PART_MAIN);
      lv_obj_set_style_pad_right(chatBtn, 0, LV_PART_MAIN);
      lv_obj_set_style_pad_top(chatBtn, 0, LV_PART_MAIN);
-@@ -8124,8 +9167,8 @@ void TFTView_320x240::addChat(uint32_t from, uint32_t to, uint8_t ch)
+@@ -8124,8 +9173,8 @@ void TFTView_320x240::addChat(uint32_t from, uint32_t to, uint8_t ch)
              // ChatsButtonLabel
              lv_obj_t *obj = lv_label_create(parent_obj);
              objects.chats_button_label = obj;
@@ -6810,7 +6954,7 @@ index 1e32a19..524ec6b 100644
              lv_label_set_long_mode(obj, LV_LABEL_LONG_DOT);
              lv_label_set_text(obj, buf);
              lv_obj_set_style_align(obj, LV_ALIGN_LEFT_MID, LV_PART_MAIN);
-@@ -8140,6 +9183,9 @@ void TFTView_320x240::addChat(uint32_t from, uint32_t to, uint8_t ch)
+@@ -8140,6 +9189,9 @@ void TFTView_320x240::addChat(uint32_t from, uint32_t to, uint8_t ch)
              lv_obj_set_scrollable(obj, false);
              lv_obj_set_style_align(obj, LV_ALIGN_RIGHT_MID, LV_PART_MAIN);
              lv_obj_set_style_bg_color(obj, colorDarkRed, LV_PART_MAIN);
@@ -6820,7 +6964,7 @@ index 1e32a19..524ec6b 100644
              lv_obj_set_hidden(obj, true);
              {
                  lv_obj_t *parent_obj = obj;
-@@ -8155,6 +9201,12 @@ void TFTView_320x240::addChat(uint32_t from, uint32_t to, uint8_t ch)
+@@ -8155,6 +9207,12 @@ void TFTView_320x240::addChat(uint32_t from, uint32_t to, uint8_t ch)
          }
      }
  
@@ -6833,7 +6977,7 @@ index 1e32a19..524ec6b 100644
      chats[index] = chatBtn;
      updateActiveChats();
  
-@@ -8175,7 +9227,7 @@ void TFTView_320x240::highlightChat(uint32_t from, uint32_t to, uint8_t ch)
+@@ -8175,7 +9233,7 @@ void TFTView_320x240::highlightChat(uint32_t from, uint32_t to, uint8_t ch)
  void TFTView_320x240::updateActiveChats(void)
  {
      char buf[48];
@@ -6842,7 +6986,7 @@ index 1e32a19..524ec6b 100644
      lv_label_set_text(objects.top_chats_label, buf);
  }
  
-@@ -8190,6 +9242,7 @@ void TFTView_320x240::notifyRestoreMessages(int32_t percentage)
+@@ -8190,6 +9248,7 @@ void TFTView_320x240::notifyRestoreMessages(int32_t percentage)
  void TFTView_320x240::notifyMessagesRestored(void)
  {
      MeshtasticView::notifyMessagesRestored();
@@ -6850,7 +6994,7 @@ index 1e32a19..524ec6b 100644
      lv_obj_set_hidden(objects.msg_restore_panel, true);
      updateActiveChats();
      updateNodesFiltered(true);
-@@ -8315,7 +9368,7 @@ void TFTView_320x240::showKeyboard(lv_obj_t *textArea)
+@@ -8315,7 +9374,7 @@ void TFTView_320x240::showKeyboard(lv_obj_t *textArea)
          lv_anim_init(&a1);
          lv_anim_set_var(&a1, objects.messages_panel);
          lv_anim_set_exec_cb(&a1, kbdSlideAnimCB);
@@ -6859,7 +7003,7 @@ index 1e32a19..524ec6b 100644
          lv_anim_set_duration(&a1, 300);
          lv_anim_set_path_cb(&a1, lv_anim_path_linear);
          lv_anim_start(&a1);
-@@ -8438,7 +9491,7 @@ lv_obj_t *TFTView_320x240::showQrCode(lv_obj_t *parent, const char *data)
+@@ -8438,7 +9497,7 @@ lv_obj_t *TFTView_320x240::showQrCode(lv_obj_t *parent, const char *data)
      GroupGuard group_guard(defaultPanelGroup);
  
      lv_color_t bg_color = colorMesh;
@@ -6868,7 +7012,7 @@ index 1e32a19..524ec6b 100644
      qr = lv_qrcode_create(parent);
      int32_t size = std::min<int32_t>(lv_obj_get_width(parent), lv_obj_get_height(parent)) - 8;
      lv_qrcode_set_size(qr, size);
-@@ -8496,6 +9549,23 @@ void TFTView_320x240::setGroupFocus(lv_obj_t *panel)
+@@ -8496,6 +9555,23 @@ void TFTView_320x240::setGroupFocus(lv_obj_t *panel)
  {
      if (panel == objects.home_panel) {
          lv_group_focus_obj(objects.home_mail_button);
@@ -6892,7 +7036,7 @@ index 1e32a19..524ec6b 100644
      } else if (panel == objects.nodes_panel) {
          reconcileVirtualNodeListInputGroup(true);
          if (virtualNodeList) {
-@@ -8512,9 +9582,7 @@ void TFTView_320x240::setGroupFocus(lv_obj_t *panel)
+@@ -8512,9 +9588,7 @@ void TFTView_320x240::setGroupFocus(lv_obj_t *panel)
      } else if (panel == objects.messages_panel) {
          lv_group_focus_obj(objects.message_input_area);
      } else if (panel == objects.chats_panel) {
@@ -6903,7 +7047,7 @@ index 1e32a19..524ec6b 100644
      } else if (panel == objects.map_panel) {
          setMapInputState(input_policy::FocusSemantic::Map);
      } else if (panel == objects.settings_about_panel) {
-@@ -8532,7 +9600,7 @@ void TFTView_320x240::setGroupFocus(lv_obj_t *panel)
+@@ -8532,7 +9606,7 @@ void TFTView_320x240::setGroupFocus(lv_obj_t *panel)
          input_policy::InputContextState::instance().setFocusSemantic(input_policy::FocusSemantic::ButtonMatrix);
      } else if (panel == objects.controller_panel) {
          if (objects.tab_page_basic_settings && !lv_obj_is_hidden(objects.tab_page_basic_settings)) {
@@ -6912,7 +7056,7 @@ index 1e32a19..524ec6b 100644
          } else if (objects.controller_tab_view && lv_tabview_get_tab_active(objects.controller_tab_view) != 0) {
              if (lv_obj_t *first = firstFocusable(objects.tab_page_tools, defaultPanelGroup))
                  lv_group_focus_obj(first);
-@@ -8636,6 +9704,8 @@ void TFTView_320x240::setInputButtonLabel(void)
+@@ -8636,6 +9710,8 @@ void TFTView_320x240::setInputButtonLabel(void)
  NodeListFilter TFTView_320x240::currentNodeListFilter(void) const
  {
      NodeListFilter modelFilter;
@@ -6921,7 +7065,7 @@ index 1e32a19..524ec6b 100644
      modelFilter.unknown = lv_obj_has_state(objects.nodes_filter_unknown_switch, LV_STATE_CHECKED);
      modelFilter.offline = lv_obj_has_state(objects.nodes_filter_offline_switch, LV_STATE_CHECKED);
      modelFilter.publicKey = lv_obj_has_state(objects.nodes_filter_public_key_switch, LV_STATE_CHECKED);
-@@ -8647,6 +9717,7 @@ NodeListFilter TFTView_320x240::currentNodeListFilter(void) const
+@@ -8647,6 +9723,7 @@ NodeListFilter TFTView_320x240::currentNodeListFilter(void) const
      if (name) {
          modelFilter.name = name;
      }
@@ -6929,7 +7073,7 @@ index 1e32a19..524ec6b 100644
      modelFilter.curTime = static_cast<uint32_t>(curtime);
      modelFilter.secsUntilOffline = secs_until_offline;
      modelFilter.hasOwnPosition = hasPosition;
-@@ -8660,6 +9731,7 @@ NodeListRenderContext TFTView_320x240::nodeListRenderContext(void) const
+@@ -8660,6 +9737,7 @@ NodeListRenderContext TFTView_320x240::nodeListRenderContext(void) const
  {
      NodeListRenderContext context;
      context.ownNode = ownNode;
@@ -6937,7 +7081,7 @@ index 1e32a19..524ec6b 100644
      context.hasOwnPosition = hasPosition;
      context.ownLatitude = myLatitude;
      context.ownLongitude = myLongitude;
-@@ -8960,8 +10032,9 @@ void TFTView_320x240::setNodeImage(uint32_t nodeNum, eRole role, bool unmessagab
+@@ -8960,8 +10038,9 @@ void TFTView_320x240::setNodeImage(uint32_t nodeNum, eRole role, bool unmessagab
  void TFTView_320x240::updateNodesStatus(void)
  {
      char buf[40];
@@ -6948,7 +7092,7 @@ index 1e32a19..524ec6b 100644
  
      if (nodesFiltered)
          lv_snprintf(buf, sizeof(buf), _("Filter: %d of %d nodes"), nodeCount - nodesFiltered, nodeCount);
-@@ -9010,10 +10083,10 @@ void TFTView_320x240::updateUnreadMessages(void)
+@@ -9010,10 +10089,10 @@ void TFTView_320x240::updateUnreadMessages(void)
  {
      char buf[64];
      if (unreadMessages > 0) {
@@ -6961,7 +7105,7 @@ index 1e32a19..524ec6b 100644
          lv_obj_set_style_bg_image_src(objects.home_mail_button, &img_home_mail_button_image, LV_PART_MAIN);
      }
      lv_label_set_text(objects.home_mail_label, buf);
-@@ -9035,11 +10108,11 @@ void TFTView_320x240::updateTime(void)
+@@ -9035,11 +10114,11 @@ void TFTView_320x240::updateTime(void)
      tm *curr_tm = localtime(&curr_time);
  
      int len = 0;
@@ -6976,7 +7120,7 @@ index 1e32a19..524ec6b 100644
          }
      } else {
          uint32_t uptime = millis() / 1000;
-@@ -9048,7 +10121,7 @@ void TFTView_320x240::updateTime(void)
+@@ -9048,7 +10127,7 @@ void TFTView_320x240::updateTime(void)
          int minutes = uptime / 60;
          int seconds = uptime - minutes * 60;
  
