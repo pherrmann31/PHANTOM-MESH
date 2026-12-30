@@ -1,1 +1,7 @@
-Siehe START-HIER-3.0.3.txt Abschnitt B. Einmaliger USB-Wechsel, Backup/Slotprüfung vor Schreiben. Factory-BIN kann Einstellungen löschen.
+Nur bei signaturpflichtiger Altversion bzw. zur Wiederherstellung.
+Für bereits installierte 3.0.3 ist SD-PMU der einfachere Weg.
+Das GitHub-Projekt enthält eine App-BIN und USB-Helper mit Backup/Slotprüfung.
+Vor USB Gerät laden und Teststart bestätigen. Keine Factory-Erase.
+USB-UPDATE-STARTEN.cmd ausführen, richtigen COM-Port wählen, Backup mit JA
+bestätigen; erst nach Slot-Prüfung mit FLASH schreiben.
+Kein automatischer Rollback bei USB; Backup offline aufbewahren.

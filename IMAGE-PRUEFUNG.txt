@@ -1,5 +1,5 @@
 esptool v5.4.0
-Image size: 4263312 bytes
+Image size: 4316704 bytes
 
 ESP32-S3 Image Header
 =====================
@@ -22,25 +22,25 @@ Segments Information
 ====================
 Segment   Length   Load addr   File offs  Memory types
 -------  -------  ----------  ----------  ------------
-      0  0x167248  0x3c290020  0x00000018  DROM
-      1  0x08da8  0x3fc99b00  0x00167268  BYTE_ACCESSIBLE, MEM_INTERNAL, DRAM
-      2  0x285da0  0x42000020  0x00170018  IROM
-      3  0x05480  0x3fca28a8  0x003f5dc0  BYTE_ACCESSIBLE, MEM_INTERNAL, DRAM
-      4  0x15a88  0x40374000  0x003fb248  MEM_INTERNAL, IRAM
-      5  0x00024  0x50000200  0x00410cd8  RTC_DATA
-      6  0x00060  0x600fe000  0x00410d04  RTC_DRAM, RTC_IRAM
+      0  0x173b08  0x3c290020  0x00000018  DROM
+      1  0x0c4e8  0x3fc99b00  0x00173b28  BYTE_ACCESSIBLE, MEM_INTERNAL, DRAM
+      2  0x286570  0x42000020  0x00180018  IROM
+      3  0x01d40  0x3fca5fe8  0x00406590  BYTE_ACCESSIBLE, MEM_INTERNAL, DRAM
+      4  0x15a88  0x40374000  0x004082d8  MEM_INTERNAL, IRAM
+      5  0x00024  0x50000200  0x0041dd68  RTC_DATA
+      6  0x00060  0x600fe000  0x0041dd94  RTC_DRAM, RTC_IRAM
 
 ESP32-S3 Image Footer
 =====================
-Checksum: 0xf2 (valid)
-Validation hash: a07030e7feea954c70f8b2fb369de1900f317658adbd7b24bcc40466de11c38f (valid)
+Checksum: 0xd8 (valid)
+Validation hash: 173eb936ab0106c24f1a53e65b73fe0d955caf13b90b2cd445ce1bdf9f35ff8e (valid)
 
 Application Information
 =======================
 Project name: upstream
 App version: v2.8.4.518d1da-dirty
-Compile time: Dec 29 2026 19:21:11
-ELF file SHA256: 92dc1975998fc5b862d6d1f03b829497ab1e1d47a9db09c351fabf1d02d2a415
+Compile time: Dec 31 2026 00:11:17
+ELF file SHA256: 4bde72e56c58479d4863ca92d157f83bd74ac61b3df45cd0a5a37efd16048975
 ESP-IDF: 5.5.5
 Minimal eFuse block revision: 0.0
 Maximal eFuse block revision: 1.99

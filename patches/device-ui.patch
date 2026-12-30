@@ -4244,15 +4244,22 @@ index 0000000..1702086
 +0x80,0x1c,0x80,0x00,0x00,0x00,
 diff --git a/source/graphics/TFT/PhantomUpdate.cpp b/source/graphics/TFT/PhantomUpdate.cpp
 new file mode 100644
-index 0000000..80c3369
+index 0000000..347af01
 --- /dev/null
 +++ b/source/graphics/TFT/PhantomUpdate.cpp
-@@ -0,0 +1,349 @@
+@@ -0,0 +1,356 @@
 +// PHANTOM OTA transport. HTTPS and SHA-256; no release signatures.
 +#if defined(T_DECK) && defined(ARDUINO_ARCH_ESP32) && defined(VIEW_320x240)
 +#include "graphics/view/TFT/PhantomUpdate.h"
 +#include "graphics/view/TFT/PhantomUpdatePolicy.h"
 +#include "PhantomReleaseConfig.h"
++#include "sdkconfig.h"
++#if !defined(CONFIG_ESP_HTTP_CLIENT_ENABLE_HTTPS) || !CONFIG_ESP_HTTP_CLIENT_ENABLE_HTTPS
++#error PHANTOM OTA requires ESP HTTP client HTTPS support
++#endif
++#if !defined(CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_FULL) || CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_MAX_CERTS < 100
++#error PHANTOM OTA requires a complete certificate bundle
++#endif
 +#include "storage/IStorage.h"
 +#include "lvgl.h"
 +#include "ui.h"

@@ -1,14 +1,13 @@
-# PHANTOM MESH 3.0.3 – Philipp Herrmann
+# PHANTOM MESH 3.0.4 – Philipp Herrmann
 
 Eigene, nicht offizielle Meshtastic-Firmware für **LILYGO T-Deck / T-Deck Plus mit LCD (ESP32-S3, 16 MB Flash)**.
-Das Mesh-Protokoll basiert unverändert auf Meshtastic 2.8.4 / Firmware-Commit 518d1da; deshalb kann in der Meshtastic-App oder in Image-Metadaten weiterhin 2.8.4 erscheinen. PHANTOM-Firmware-Version: 3.0.3.
+Das Mesh-Protokoll basiert unverändert auf Meshtastic 2.8.4 / Firmware-Commit 518d1da; deshalb kann in der Meshtastic-App oder in Image-Metadaten weiterhin 2.8.4 erscheinen. PHANTOM-Firmware-Version: 3.0.4.
 
-## Neu in 3.0.3
-- Auf ausdrücklichen Wunsch ohne separate digitale Firmware-Signatur, ohne public.pem, ohne eigene Secrets und ohne Schlüsseldialog.
-- Ein PMU2-Paket mit Manifest, Ziel, Version, Länge, SHA256 und App-Image. GitHub-HTTPS-Zertifikatsprüfung und erlaubte GitHub-Downloadziele bleiben aktiv. SHA256 ersetzt keinen Herkunftsschutz.
-- GitHub Actions baut, prüft und veröffentlicht eine neue VERSION automatisch als Latest. Ein einziges Release-Asset, kein Secret.
-- Automatische Home-Prüfung bei WLAN, Benutzerinstallation und SD-Adminweg bleiben erhalten.
-- Einmaliger USB-Wechsel aus signaturpflichtigen Vorgängern erforderlich. START-HIER-3.0.3.txt beschreibt gesicherten Wechsel.
+## Neu in 3.0.4
+- Behebt ESP_ERR_HTTP_INVALID_TRANSPORT: Der T-Deck SDK-Build hatte den HTTPS-Transport deaktiviert. Aktiviert HTTPS und die vollständige ESP-IDF CA-Bundle mit Kapazität 200.
+- Neue Compiler- und CI-Prüfung verhindert einen Release mit deaktiviertem HTTPS oder unzureichendem Zertifikatsbundle.
+- PMU2 bleibt kompatibel mit 3.0.3: einmalig per SD auf 3.0.4 aktualisieren, kein USB und kein Schlüssel erforderlich. HTTPS-Zertifikatsprüfung bleibt aktiv.
+- Bisherige Funktionen, Update-UI und OTA-Partitionen bleiben unverändert. Ohne digitale Firmware-Signatur (ausdrücklicher Nutzerwunsch); SHA-256 ersetzt keinen Herkunftsschutz.
 
 ## Aus 2.9.4 übernommen
 - Chat: Uhr (wartet), Häkchen (im Mesh gehört), zwei Häkchen (Direkt-ACK bzw. Lesebestätigung), Warnsymbol (Fehler); grüner Rahmen bei expliziter Lesebestätigung, roter bei Fehler, weißer Rahmen bei Funk-ACK. Text wird unverändert angezeigt, auch # und Umlaute. Admin sieht Zeit, bekannte Hops, Signalwerte und ID, Benutzer keine technischen Details. Nur PHANTOM-Geräte mit der Lesefunktion können gelesen explizit bestätigen; Funk-ACK ist keine Lesebestätigung. Ein Kanal-ACK belegt nicht die Zustellung an alle Mitglieder.
@@ -41,15 +40,15 @@ Admin → GPS/Karte → SD-Karte neu einlesen → Kartenstil wählen → NUR OFF
 ```sh
 python -m pip install platformio==6.2.0 cryptography
 python setup.py --build
-python tools/release.py collect --build checkout/firmware/.pio/build/t-deck-tft --out dist --version 3.0.3
-python tests/test_release.py dist/PHANTOM-MESH-TDeck-OTA.bin checkout/firmware/.pio/build/t-deck-tft/partitions.bin 3.0.3
+python tools/release.py collect --build checkout/firmware/.pio/build/t-deck-tft --out dist --version 3.0.4
+python tests/test_release.py dist/PHANTOM-MESH-TDeck-OTA.bin checkout/firmware/.pio/build/t-deck-tft/partitions.bin 3.0.4
 ```
 Die Quellen sind als kumulative Git-Patches mit gepinnten Upstream-Commits enthalten; es handelt sich nicht um ein bereits ausgechecktes vollständiges SDK. setup.py lädt die Originalquellen, Submodule und den Toolchain-Abhängigkeiten. Lizenztexte und Autorenhinweise bleiben erhalten. HISTORIE-2.9.3.md enthält ältere Details, nicht den aktuellen Prüfstatus. Actions wurden lokal vorbereitet, nicht auf GitHub ausgeführt.
 
 ## 4. GitHub
 Keine Schlüsselerstellung oder Signatur. Nach Übernahme ins bestehende Repository: Commit und Push. GitHub Actions nutzt den automatisch bereitgestellten GITHUB_TOKEN mit Contents write nur im Releasejob.
 ## 5. Updates
-START-HIER-3.0.3.txt erklärt die einmalige USB-Migration und den Betrieb. Ein signaturpflichtiges Altgerät akzeptiert PMU2 nicht. Nach Wechsel genügt VERSION erhöhen und Push. SD: nur PHANTOM-MESH-UPDATE.pmu aus dem vertrauenswürdigen Release nach /phantom-ota/. Keine separate Authentisierung der Firmware – kompromittierte GitHub-Releases oder manipulierte SD-Pakete können neue Prüfsummen enthalten.
+START-HIER-3.0.4.txt erklärt die einmalige USB-Migration und den Betrieb. 3.0.3 akzeptiert die 3.0.4 PMU2 direkt über SD; ein signaturpflichtiges Altgerät akzeptiert PMU2 nicht. Nach Wechsel genügt VERSION erhöhen und Push. SD: nur PHANTOM-MESH-UPDATE.pmu aus dem vertrauenswürdigen Release nach /phantom-ota/. Keine separate Authentisierung der Firmware – kompromittierte GitHub-Releases oder manipulierte SD-Pakete können neue Prüfsummen enthalten.
 
 ## 6. Rollback und Abnahme
 App0: 0x10000–0x64ffff; App1: 0x650000–0xc8ffff. Beide 0x640000 = 6.553.600 Byte. OTADATA 0xe000 (8 KiB), NVS 0x9000. Update schreibt ausschließlich in den anderen App-Slot, erst bei gültigem Image und SHA-256 wechselt die Bootpartition.

@@ -1,35 +1,13 @@
-PHANTOM MESH 3.0.3 – PMU2 ohne digitale Firmware-Signatur
-Softwareseitig geprüft, keine Hardwarefreigabe. T-Deck / T-Deck Plus LCD,
-ESP32-S3, 16 MB Flash, Ziel t-deck-tft.
-
-PASS: PlatformIO Build 99,66 s. Flash 65,0 %, RAM 42,8 %.
-App: 4.263.312 / 6.553.600 Byte.
-SHA256 fe82eb63922809e36de6b68993c731728466ffad2c05f3218c927739d9966c16
-ESP-Image-Checksum, eingebetteter Hash, Partitions-MD5, Factory-Offsets,
-App0/App1 und PMU2-/Versionsmarker geprüft. Bisheriger öffentlicher
-Schlüssel im Image nicht vorhanden; keine Signierlogik im Workflow.
-
-PASS: tatsächliche C++ Manifest-/PMU2-Headerparser, Target/Länge/
-Versionsprüfung, ungültige Header, PMU1 und abgeschnittene Daten.
-PASS: PMU2-Tool, App-Image und Hash, beschädigte Daten, falsche Version,
-falsches Ziel, abgeschnittene und angehängte Bytes abgelehnt.
-PASS: Native LVGL Benutzerdialog 320x240 mit simuliertem 3.0.4-Angebot,
-Home-Popup einmal pro Version, keine Unterbrechung anderer Seiten,
-Später erhält Hinweis, Prüfen/Installieren und Teststart.
-PASS: Host-Richtlinientest Benutzer/Admin, Auto-Prüfung, Teststart.
-PASS: Workflow-Logik: keine Überschreibung, keine Downgrade-Veröffentlichung,
-Draft-Konflikt. YAML-Struktur und fehlende benutzerdefinierte Secrets geprüft.
-PASS: USB-Helfer: Host-Tests für App0/App1, OTA-Selektions-CRC,
-ausstehender/abgebrochener Teststart und ungültige Daten; alte 3.0.2 App
-aus simuliertem Flashbereich validiert. Kein physischer USB-Flash durchgeführt.
-PASS: Kumulative Source-Patches rückwärts gegen Quellbäume geprüft.
-      Keine Änderung der OTA-Partitionen und bisherigen Mesh-Funktionen
-      beabsichtigt; alte NVS-Daten werden nicht gelöscht.
-
-OFFEN: GitHub Actions nicht live ausgeführt. WLAN/TLS/Range, tatsächlicher
-OTA-Download/SD/Slotwechsel/Rollback sowie USB-Helfer/Funk/GPS/BLE/LoRa
-am echten T-Deck testen. Automatisches Rollback setzt einen passenden
-Bootloader voraus, gilt nicht für den USB-Wechsel.
-SICHERHEIT: SHA256/HTTPS erkennen Übertragungsfehler, ersetzen aber
-keinen unabhängigen Signaturnachweis. Manipulierte GitHub-Releases
-oder SD-Pakete samt geändertem Hash können akzeptiert werden.
+PHANTOM MESH 3.0.4 - lokale Prüfung, 31.12.2026
+T-Deck / T-Deck Plus LCD, PlatformIO t-deck-tft: SUCCESS.
+ESP32-S3 App: 4.316.704 / 6.553.600 Byte pro OTA-Slot.
+RAM 42,8%; App-Flash 65,9%. Beide OTA-Slots unverändert.
+Finales ELF: esp_transport_ssl_init, esp_transport_ssl_crt_bundle_attach vorhanden.
+Finales BIN: CA-Bundle 68.983 Byte, 150 Zertifikate; HTTPS = y.
+Image-Header, SHA256, Segmentprüfsummen, Partitions-MD5, Factory-Offsets: PASS.
+PMU2: Integrität, Ziel/Version, Ablehnung beschädigter oder verkürzter Pakete: PASS.
+Host-Tests: Manifest, PMU-Header, Update-Policy, Publish-Policy, USB-Migration; LVGL-Dialog: PASS.
+Buildwarnungen aus Upstream/Libraries bestehen weiterhin.
+Kein eigener Firmware-Signaturschlüssel; CA-Ketten- und Hostnamenprüfung bleibt aktiv.
+Die bestehende SDK-Basis prüft Zertifikats-Gültigkeitsdatum nicht.
+Gerätetest (GitHub/TLS, SD-Installation, echter Rollback) und GitHub Actions live ausstehend.
