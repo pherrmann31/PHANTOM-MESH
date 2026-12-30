@@ -12,6 +12,19 @@ index 8e4868f..42aef15 100644
  
  flags = [
          "-DAPP_VERSION=" + verObj["long"],
+diff --git a/src/AudioThread.h b/src/AudioThread.h
+index 6ae2b50..cfa2706 100644
+--- a/src/AudioThread.h
++++ b/src/AudioThread.h
+@@ -38,6 +38,8 @@ class AudioThread : public concurrency::OSThread
+   public:
+     AudioThread() : OSThread("Audio") { initOutput(); }
+ 
++    void setNotificationGain(float fraction) { audioOut->SetGain(AUDIO_OUTPUT_GAIN * fraction); }
++
+     void beginRttl(const void *data, uint32_t len)
+     {
+         ampEnable(true);
 diff --git a/src/main.cpp b/src/main.cpp
 index 9cbb380..e46862c 100644
 --- a/src/main.cpp
@@ -65,10 +78,215 @@ index 61248a9..1b970a2 100644
      case meshtastic_Config_security_tag: {
          LOG_INFO("Set config: Security");
 diff --git a/src/modules/ExternalNotificationModule.cpp b/src/modules/ExternalNotificationModule.cpp
-index 704813c..5e8500a 100644
+index 704813c..2b8dcf6 100644
 --- a/src/modules/ExternalNotificationModule.cpp
 +++ b/src/modules/ExternalNotificationModule.cpp
-@@ -446,6 +446,16 @@ ProcessMessage ExternalNotificationModule::handleReceived(const meshtastic_MeshP
+@@ -75,6 +75,76 @@ meshtastic_RTTTLConfig rtttlConfig;
+ static const char *rtttlConfigFile = "/prefs/ringtone.proto";
+ #endif
+ 
++#if defined(T_DECK) && defined(ARDUINO_ARCH_ESP32) && defined(VIEW_320x240) && defined(HAS_I2S)
++#define PHANTOM_SOUND 1
++#include "graphics/view/TFT/PhantomSound.h"
++#include <Preferences.h>
++#include <atomic>
++namespace {
++using namespace phantom::sound;
++std::atomic<uint32_t> soundConfig{Default};
++std::atomic<unsigned> soundRequest{0}; // event in low byte, preview in bit 8
++std::atomic<bool> soundStop{false};
++Event activeSound=None;
++bool activePreview=false;
++uint32_t soundStarted=0;
++void loadSound(){
++    Preferences p;
++    if(p.begin("ph-sound",true)){
++        auto c=p.getUInt("config",Default);
++        if(valid(c))soundConfig=c;
++        p.end();
++    }
++}
++void enqueueSound(Event e,bool preview){
++    if(e==None||e>Last)return;
++    const unsigned req=unsigned(e)|(preview?256u:0);
++    unsigned old=soundRequest.load();
++    while(queueOver(old,req)&&!soundRequest.compare_exchange_weak(old,req)){}
++}
++void endSound(){
++    if(activeSound!=None&&audioThread){audioThread->stop();audioThread->setNotificationGain(1.0f);pinMode(0,INPUT);}
++    activeSound=None;activePreview=false;
++}
++void playSound(Event e){
++    auto c=soundConfig.load();
++    auto *tone=variant(c,e)==1?tones[e].b:tones[e].a;
++    audioThread->setNotificationGain(float(volume(c))/5.0f);
++    audioThread->beginRttl(tone,strlen(tone));
++}
++bool serviceSound(){
++    if(!audioThread)return false;
++    if(soundStop.exchange(false))endSound();
++    unsigned req=soundRequest.exchange(0);auto e=Event(req&255);bool preview=req&256;
++    auto c=soundConfig.load();
++    if(e!=None&&e<=Last&&variant(c,e)!=2&&replace(activeSound,activePreview,e,preview)){
++        if(activeSound!=None)endSound();else audioThread->stop();
++        activeSound=e;activePreview=preview;soundStarted=millis();playSound(e);
++    }
++    if(activeSound==None)return false;
++    if(audioThread->isPlaying())return true;
++    if(critical(activeSound)&&!activePreview&&millis()-soundStarted<12000u){
++        playSound(activeSound);return true;
++    }
++    endSound();return false;
++}
++}
++extern "C" uint32_t phantomSoundConfig(){return soundConfig.load();}
++extern "C" bool phantomSoundSave(uint32_t c){
++    if(!valid(c))return false;
++    Preferences p;if(!p.begin("ph-sound",false))return false;
++    bool ok=p.putUInt("config",c)==sizeof(c);p.end();
++    if(ok)soundConfig=c;
++    return ok;
++}
++extern "C" void phantomSoundRequest(unsigned event,bool preview){
++    if(event==0||event>Last)return;
++    auto e=Event(event);auto c=soundConfig.load();
++    if((preview&&variant(c,e)!=2)||(!preview&&allowed(c,e,false,false)))enqueueSound(e,preview);
++}
++extern "C" void phantomSoundStop(){soundRequest=0;soundStop=true;}
++#endif
++
+ ExternalNotificationModule *externalNotificationModule;
+ 
+ bool externalCurrentState[3] = {};
+@@ -83,6 +153,10 @@ uint32_t externalTurnedOn[3] = {};
+ 
+ int32_t ExternalNotificationModule::runOnce()
+ {
++#ifdef PHANTOM_SOUND
++    const bool ownSound=serviceSound();
++    if(!moduleConfig.external_notification.enabled)return ownSound?25:200;
++#endif
+     if (!moduleConfig.external_notification.enabled) {
+         return INT32_MAX; // we don't need this thread here...
+     } else {
+@@ -95,7 +169,11 @@ int32_t ExternalNotificationModule::runOnce()
+         bool isRtttlPlaying = rtttl::isPlaying();
+ #ifdef HAS_I2S
+         // audioThread->isPlaying() also handles actually playing the RTTTL, needs to be called in loop
++        #ifdef PHANTOM_SOUND
++        isRtttlPlaying = isRtttlPlaying || ownSound || audioThread->isPlaying();
++        #else
+         isRtttlPlaying = isRtttlPlaying || audioThread->isPlaying();
++        #endif
+ #endif
+ #if defined(HAS_I2S_SPEAKER_NRF52)
+         isRtttlPlaying = isRtttlPlaying || nrf52RtttlPlayer.isPlaying();
+@@ -105,9 +183,16 @@ int32_t ExternalNotificationModule::runOnce()
+         const bool nagWindowExpired = !isNagging || Throttle::deadlinePassed(nagCycleCutoff);
+         if (nagWindowExpired && !isRtttlPlaying) {
+             // Turn off external notification immediately when timeout is reached, regardless of song state
+-            ExternalNotificationModule::stopNow();
++#ifdef PHANTOM_SOUND
++            if(isNagging||buzzerShouldAlert||externalCurrentState[0]||externalCurrentState[1]||externalCurrentState[2])
++#endif
++                ExternalNotificationModule::stopNow();
+             isNagging = false;
++#ifdef PHANTOM_SOUND
++            return 200; // also service local preview/update requests
++#else
+             return INT32_MAX; // save cycles till we're needed again
++#endif
+         }
+ 
+         // If the output is turned on, turn it back off after the given period of time.
+@@ -161,7 +246,11 @@ int32_t ExternalNotificationModule::runOnce()
+ 
+         // Play RTTTL over i2s audio interface if enabled as buzzer
+ #if defined(HAS_I2S) && !MESHTASTIC_EXCLUDE_RTTTL
+-        if (moduleConfig.external_notification.use_i2s_as_buzzer) {
++        if (moduleConfig.external_notification.use_i2s_as_buzzer
++#ifdef PHANTOM_SOUND
++            && !ownSound && buzzerShouldAlert
++#endif
++        ) {
+             if (audioThread->isPlaying()) {
+                 // Continue playing
+             } else if (isNagging && !Throttle::deadlinePassed(nagCycleCutoff)) {
+@@ -196,6 +285,9 @@ int32_t ExternalNotificationModule::runOnce()
+         }
+ #endif
+ 
++#ifdef PHANTOM_SOUND
++        if(ownSound)delay=EXT_NOTIFICATION_FAST_THREAD_MS;
++#endif
+         return delay;
+     }
+ }
+@@ -307,7 +399,11 @@ void ExternalNotificationModule::stopNow()
+     rtttl::stop();
+ #ifdef HAS_I2S
+     LOG_INFO("Stop audioThread playback");
+-    audioThread->stop();
++#ifdef PHANTOM_SOUND
++    // Native input/notification acknowledgement must not cancel an active PHANTOM alarm.
++    if(activeSound==None)
++#endif
++        audioThread->stop();
+ #endif
+ #if defined(HAS_I2S_SPEAKER_NRF52)
+     nrf52RtttlPlayer.stop();
+@@ -332,7 +428,10 @@ void ExternalNotificationModule::stopNow()
+     // GPIO0 is used as mclk for I2S audio and set to OUTPUT by the sound library
+     // T-Deck uses GPIO0 as trackball button, so restore the mode
+ #if defined(T_DECK) || (defined(BUTTON_PIN) && BUTTON_PIN == 0)
+-    pinMode(0, INPUT);
++#ifdef PHANTOM_SOUND
++    if(activeSound==None)
++#endif
++        pinMode(0, INPUT);
+ #endif
+ #endif
+ }
+@@ -366,6 +465,9 @@ ExternalNotificationModule::ExternalNotificationModule()
+     // moduleConfig.external_notification.use_i2s_as_buzzer = true;
+     // moduleConfig.external_notification.alert_message_buzzer = true;
+ 
++#ifdef PHANTOM_SOUND
++    loadSound();
++#endif
+     if (moduleConfig.external_notification.enabled) {
+ #if !MESHTASTIC_EXCLUDE_INPUTBROKER
+         if (inputBroker) // put our callback in the inputObserver list
+@@ -425,12 +527,28 @@ ExternalNotificationModule::ExternalNotificationModule()
+         }
+     } else {
+         LOG_INFO("External Notification Module Disabled");
++#ifndef PHANTOM_SOUND
+         disable();
++#else
++        setIntervalFromNow(200);
++#endif
+     }
+ }
+ 
+ ProcessMessage ExternalNotificationModule::handleReceived(const meshtastic_MeshPacket &mp)
+ {
++#ifdef PHANTOM_SOUND
++    // Classify only live received text, never restored chat history or the sender's own copy.
++    const bool ownText=mp.decoded.portnum==meshtastic_PortNum_TEXT_MESSAGE_APP;
++    if(ownText&&!isFromUs(&mp)&&(isBroadcast(mp.to)||isToUs(&mp))){
++        const auto &p=mp.decoded.payload;
++        const auto &ch=channels.getByIndex(1);
++        bool family=isBroadcast(mp.to)&&mp.channel==1&&ch.role!=meshtastic_Channel_Role_DISABLED&&ch.settings.name[0];
++        auto e=classify(p.bytes,p.size,family);
++        auto c=soundConfig.load();
++        if(allowed(c,e,isMutedForPacket(mp),isSilenced))enqueueSound(e,false);
++    }
++#endif
+     // Trigger external notification if enabled and not muted; isSilenced is from temporary mute toggles
+     if (moduleConfig.external_notification.enabled && !isSilenced) {
+         if (!isFromUs(&mp)) {
+@@ -446,6 +564,16 @@ ProcessMessage ExternalNotificationModule::handleReceived(const meshtastic_MeshP
  
              const bool isDmToUs = !isBroadcast(mp.to) && isToUs(&mp);
              const bool is_muted = isMutedForPacket(mp);
@@ -85,6 +303,26 @@ index 704813c..5e8500a 100644
  
              const bool buzzerModeIsDirectOnly =
                  (config.device.buzzer_mode == meshtastic_Config_DeviceConfig_BuzzerMode_DIRECT_MSG_ONLY);
+@@ -467,6 +595,9 @@ ProcessMessage ExternalNotificationModule::handleReceived(const meshtastic_MeshP
+             // Alert GPIO Buzzer when receiving a bell = alertBellBuzzer: true
+             // Alert GPIO Buzzer when receiving a message = alertMessageBuzzer: true
+             // If you are already buzzing, keep going
++#ifdef PHANTOM_SOUND
++            if(!ownText)
++#endif
+             buzzerShouldAlert =
+                 buzzerShouldAlert || (canBuzz() && ((moduleConfig.external_notification.alert_bell_buzzer && containsBell) ||
+                                                     (moduleConfig.external_notification.alert_message_buzzer && !is_muted)));
+@@ -509,6 +640,9 @@ ProcessMessage ExternalNotificationModule::handleReceived(const meshtastic_MeshP
+ 
+ void ExternalNotificationModule::triggerBuzzerOutput()
+ {
++#ifdef PHANTOM_SOUND
++    if(activeSound!=None)return;
++#endif
+     if (moduleConfig.external_notification.use_i2s_as_buzzer) {
+ #if defined(HAS_I2S) && !MESHTASTIC_EXCLUDE_RTTTL
+         audioThread->beginRttl(rtttlConfig.ringtone, strlen_P(rtttlConfig.ringtone));
 diff --git a/src/nimble/NimbleBluetooth.cpp b/src/nimble/NimbleBluetooth.cpp
 index b5a3376..56d6d14 100644
 --- a/src/nimble/NimbleBluetooth.cpp

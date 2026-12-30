@@ -1,13 +1,12 @@
-PHANTOM MESH 3.0.4 - lokale Prüfung, 31.12.2026
-T-Deck / T-Deck Plus LCD, PlatformIO t-deck-tft: SUCCESS.
-ESP32-S3 App: 4.316.704 / 6.553.600 Byte pro OTA-Slot.
-RAM 42,8%; App-Flash 65,9%. Beide OTA-Slots unverändert.
-Finales ELF: esp_transport_ssl_init, esp_transport_ssl_crt_bundle_attach vorhanden.
-Finales BIN: CA-Bundle 68.983 Byte, 150 Zertifikate; HTTPS = y.
-Image-Header, SHA256, Segmentprüfsummen, Partitions-MD5, Factory-Offsets: PASS.
-PMU2: Integrität, Ziel/Version, Ablehnung beschädigter oder verkürzter Pakete: PASS.
-Host-Tests: Manifest, PMU-Header, Update-Policy, Publish-Policy, USB-Migration; LVGL-Dialog: PASS.
-Buildwarnungen aus Upstream/Libraries bestehen weiterhin.
-Kein eigener Firmware-Signaturschlüssel; CA-Ketten- und Hostnamenprüfung bleibt aktiv.
-Die bestehende SDK-Basis prüft Zertifikats-Gültigkeitsdatum nicht.
-Gerätetest (GitHub/TLS, SD-Installation, echter Rollback) und GitHub Actions live ausstehend.
+PHANTOM MESH 3.0.5 – 31.12.2026
+T-Deck / T-Deck Plus LCD – lokaler Build SUCCESS, PlatformIO t-deck-tft.
+App 4.322.464 / 6.553.600 Byte, Flash 65,9%, RAM 42,8%.
+ESP32-S3 App/Bootloader, Header, SHA256, Partitions-MD5 und Factory-Offsets: PASS.
+PMU2: Paketkopf, Hash, Ziel/Version, Länge, manipuliertes Paket abgelehnt: PASS.
+Finale BIN enthält exakt alle 14 RTTTL-Signalvarianten; HTTPS SSL-Transport und CA-Bundle vorhanden.
+Host-Tests: Tonklassifizierung mit Kanal 2, Mute-Override, Priorität, Vorschau, Einstellungen: PASS.
+LVGL-Dialog: Benutzer/Admin, lokale Vorschau/Quittierung und Update-Popup: PASS (simulierte Sound- und Konfigurationsbrücke).
+OTA-Policy, Manifestparser, USB-Slotprüfung, Release-Policy, HTTPS-Konfiguration: PASS.
+Töne & Alarme: Standard 80%, normale Töne an, Notfall/Familienalarm trotz Stumm an. Wiederholung ca. zwölf Sekunden.
+Kein eigener Firmware-Signaturschlüssel. CA-Ketten- und Hostnamenprüfung bleibt; SDK-Zertifikatsdatumprüfung aus.
+Upstream-Warnungen bleiben. Physische Tonausgabe, Lautstärke, NVS am Gerät, LoRa-Empfang, Online-OTA-Installation, Rollback und GitHub Actions live noch nicht getestet.

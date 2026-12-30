@@ -39,6 +39,8 @@ jobs:
           python tests/test_pmu.py dist/PHANTOM-MESH-TDeck-OTA.bin "$VERSION" | tee -a tests.log
           python tests/test_publish.py | tee -a tests.log
           python tests/test_usb_migration.py | tee -a tests.log
+          g++ -std=c++17 -Icheckout/device-ui/include tests/test_sound.cpp -o test-sound
+          ./test-sound | tee -a tests.log
           python tests/test_https_config.py checkout/firmware/sdkconfig.t-deck-tft | tee -a tests.log
       - uses: actions/upload-artifact@v4
         with:
