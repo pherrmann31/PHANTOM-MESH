@@ -5,7 +5,7 @@ import sys, subprocess, tempfile
 from pathlib import Path
 source=Path(sys.argv[1]).read_text()
 body=source[source.index('bool version('):source.index('std::string key()')]
-current='constexpr char current[]="'+sys.argv[2]+'";'; assert 'PHANTOM_RELEASE_VERSION' in source
+current=source[source.index('constexpr char current[]'):source.index('constexpr char folder[]')]
 struct=source[source.index('struct Manifest {'):source.index('struct Candidate')]
 test=r'''
 #include <cassert>

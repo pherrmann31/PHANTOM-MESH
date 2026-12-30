@@ -15,4 +15,3 @@ dist/
 signed/
 build.log
 tests.log
-!/release-public.pem

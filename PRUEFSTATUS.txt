@@ -1,38 +1,29 @@
-PHANTOM MESH 3.0.2 – automatisches signiertes PMU-Update
+PHANTOM MESH 3.0.1 – Einfaches OTA (ein Release für alle)
 Softwareseitig geprüfter Build-Kandidat, noch keine Hardwarefreigabe.
+Basis: PHANTOM 3.0.0; unveränderte Meshtastic-/Device-UI-Basis.
 Ziel: t-deck-tft, ESP32-S3, 16 MB Flash, T-Deck und Plus LCD.
-PASS: Nutzerdateien 3.0.1: Manifest, BIN-Hash und digitale Signatur
-      mit hochgeladenem public.pem tatsächlich verifiziert.
-PASS: Exakt dieser P-256-Schlüssel als release-public.pem im Projekt;
-      sein kanonischer öffentlicher PEM-String befindet sich im finalen Image.
-      Kein privater Betreiber-Schlüssel empfangen oder im Paket gespeichert.
-PASS: Finaler PlatformIO Build 106,19 s, App 4.265.616 / 6.553.600 Byte.
-      SHA256 0adbd66367b80e5b60fca4bbb95b96f9d01525f3685a0c62469d5527718b5daf
-      ESP-Image-Checksum, eingebetteter SHA256, Partitions-MD5,
-      App0/App1 und Factory-Offsets validiert.
-PASS: tatsächliche C++-Parser von 2.9.5, 3.0.0, 3.0.1 akzeptieren
-      das neue normale Manifestformat mit Version 3.0.2.
-PASS: 3.0.2-Manifestparser und tatsächlicher C++-PMU-Headerparser
-      mit Host-OpenSSL: gültige Signatur, Offset, beschädigte Header,
-      Signaturen und unvollständige Dateien geprüft.
-PASS: PMU-Paket/SHA256/Signatur, manipulierte/falsche/abgeschnittene
-      Pakete, falscher Secret und Image-Key-Mismatch abgelehnt;
-      Signierung mit wegwerfbarem Testschlüssel (synthetische App).
-PASS: Native LVGL Benutzerdialog auf 320x240 mit simuliertem 3.0.3-Angebot,
-      Home-Popup einmal pro Version, keine Unterbrechung anderer Seiten,
-      Später erhält Hinweis, Prüfen/Installieren und Teststart.
-PASS: Host-Richtlinientest Benutzer/Admin, Auto-Prüfung, Teststart.
-PASS: Workflow-Logik: keine Überschreibung, kein Downgrade, Draft-Konflikt.
-PASS: Windows-Einrichtungslogik mit simulierten gh-Aufrufen: Schlüssel
-      geprüft, nur via stdin als Secret, kein privater PEM im Repository,
-      abweichender Schlüssel blockiert.
-PASS: Kumulative Patches gegen gepinnte lokale Basis rückwärts geprüft.
-      Keine Änderung der OTA-Partitionen und bisherigen Mesh-Funktionen
-      beabsichtigt; vorhandener NVS-Schlüssel bleibt für alte Slots erhalten.
 
-OFFEN: GitHub Actions nicht live ausgeführt; Signierung tatsächlicher
-3.0.2 erfolgt nach einmaliger Secret-Einrichtung beim Betreiber.
-Das dist-BIN ist geprüft, aber unsigniert. Nicht mit fremden Manifesten
-mischen. GitHub-HTTPS/Range, echter Download/SD/Slotwechsel/Rollback,
-WLAN/GPS/BLE/LoRa und Notfallfunktionen auf physischem Gerät erst testen.
-Rollback nicht garantiert auf unbekanntem Bootloader. Keine Hardwarefreigabe.
+PASS: PlatformIO Build 99,77 s, RAM 42,7 %, Flash 65,1 %.
+App: 4.264.304 Byte / 6.553.600 Byte
+SHA256 b54e424b64d35ba74011b48e1a73897e9bcd4be0855d51431829fe9ada02c170
+PASS: ESP32-S3 Image-Checksum, eingebetteter SHA256, Partitions-MD5,
+App0/App1 und Factory-Offsets.
+PASS: tatsächlicher C++ Manifestparser lehnt Beta, ungültige Targets,
+gleich/älter, falsche Länge und nicht-kanonische Eingabe ab.
+PASS: Host-Richtlinientest für Benutzer/Admin, Auto-Prüfung, Teststart.
+PASS: tatsächliche Update-UI und Timerlogik mit nativem LVGL und simulierter
+Kandidaten-/WLAN-/Sperrlogik: Fenster nur auf Home, einmal pro Version
+pro Boot, Später erhält Home-Hinweis, drei Benutzerbuttons passen in 320x240,
+Bestätigungsdialog erscheint und schließt bei bestätigtem Boot.
+Vorschau enthält simulierte 3.0.2, kein echtes Release.
+PASS: Host-ECDSA-Tests, signierte Manifest-/Image-Prüfung, falscher Schlüssel,
+manipulierter Hash/Signatur/Target/Kanal und Partitionen zurückgewiesen.
+PASS: Windows-Signierhelfer (Python-Funktion unter Linux getestet): einmal
+signieren, erneute Ausführung verifiziert ohne Überschreiben, ein Ausgabeordner,
+kein Private Key in Release-/SD-Ausgabe. Windows .cmd nicht live ausgeführt.
+PASS: Kumulative Patches rückwärts gegen lokale Quellbäume geprüft.
+NVS-Schlüssel ph-ota/pubkey unverändert; OTA-Transport wie 3.0.0.
+
+OFFEN: WLAN/GitHub-HTTPS, Download/Slotwechsel, tatsächlicher Rollback,
+Funk/GPS/BLE/SD/Notfallfunktionen auf physischem Gerät; GitHub Actions nicht
+live ausgeführt. Vor Familienbetrieb auf einem Gerät testen.
