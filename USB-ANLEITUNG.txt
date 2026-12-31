@@ -1,5 +1,5 @@
 Nur bei signaturpflichtiger Altversion bzw. zur Wiederherstellung.
-Für bereits installierte 3.0.4 normal über GitHub OTA aktualisieren; SD-PMU als Alternative.
+Für bereits installierte 3.0.4 oder 3.0.5 normal über GitHub OTA aktualisieren; SD-PMU als Alternative.
 Das GitHub-Projekt enthält eine App-BIN und USB-Helper mit Backup/Slotprüfung.
 Vor USB Gerät laden und Teststart bestätigen. Keine Factory-Erase.
 USB-UPDATE-STARTEN.cmd ausführen, richtigen COM-Port wählen, Backup mit JA

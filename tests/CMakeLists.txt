@@ -27,9 +27,9 @@ add_executable(phantom_dashboard render_dashboard.cpp ${GENERATED_C}
   "${UI_DIR}/source/graphics/TFT/PhantomDashboard.cpp"
   "${UI_DIR}/source/graphics/TFT/PhantomBrand.cpp"
   "${UI_DIR}/source/graphics/TFT/PhantomFamilySettings.cpp")
-target_compile_definitions(phantom_dashboard PRIVATE VIEW_320x240)
+target_compile_definitions(phantom_dashboard PRIVATE VIEW_320x240 T_DECK ARDUINO_ARCH_ESP32)
 target_compile_options(phantom_dashboard PRIVATE -Wno-deprecated-declarations)
-target_include_directories(phantom_dashboard PRIVATE "${UI_DIR}/include" "${UI_DIR}/locale" "${UI_DIR}/generated/ui_320x240" "${LVGL_DIR}")
+target_include_directories(phantom_dashboard PRIVATE "${CMAKE_CURRENT_LIST_DIR}/fake-esp32" "${UI_DIR}/include" "${UI_DIR}/locale" "${UI_DIR}/generated/ui_320x240" "${LVGL_DIR}")
 target_link_libraries(phantom_dashboard PRIVATE lvgl::lvgl)
 file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/dashboard-preview")
 add_test(NAME dashboard_layout COMMAND phantom_dashboard)

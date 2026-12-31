@@ -1,11 +1,18 @@
-# PHANTOM MESH 3.0.5 – Philipp Herrmann
+# PHANTOM MESH 3.0.6 – Philipp Herrmann
 
 Eigene, nicht offizielle Meshtastic-Firmware für **LILYGO T-Deck / T-Deck Plus mit LCD (ESP32-S3, 16 MB Flash)**.
-Das Mesh-Protokoll basiert unverändert auf Meshtastic 2.8.4 / Firmware-Commit 518d1da; deshalb kann in der Meshtastic-App oder in Image-Metadaten weiterhin 2.8.4 erscheinen. PHANTOM-Firmware-Version: 3.0.5.
+Das Mesh-Protokoll basiert unverändert auf Meshtastic 2.8.4 / Firmware-Commit 518d1da; deshalb kann in der Meshtastic-App oder in Image-Metadaten weiterhin 2.8.4 erscheinen. PHANTOM-Firmware-Version: 3.0.6.
 
-## Neu in 3.0.5
+## Neu in 3.0.6
+- Fehler behoben: Der alte Meshtastic-Klingelton-Menüpunkt wird auf LCD-T-Deck nicht mehr durch die Initialisierung sichtbar. Jede Unterseite zeigt ausschließlich ihre zugeordneten, verfügbaren Elemente.
+- Benutzer: Anzeige/Sprache, Töne/Benachrichtigungen, Firmware-Update, Moduswechsel, Geräteinformationen, Neustart.
+- Admin: Moduswechsel, Funk/Kanäle, Netzwerk, GPS/Karte, Familie/SOS, Nachrichten, Knoten/Favoriten, Gerät/Anzeige, Töne/Meldungen, Sicherheit, System/SD, Diagnose. Nachrichten/Chat und technische Diagnose getrennt; Töne nur in der eigenen Rubrik. Home-Glocke (falls sichtbar) öffnet dieselbe Rubrik.
+- LovyanGFX 1.2.35 per gepinntem Upstream-Archiv für GitHub Actions statt fehlgeschlagenem Registry-Lookup.
+- Direktupdate von 3.0.4 oder 3.0.5 über PMU2; kein neuer Schlüssel, keine Änderung der Partitionen.
+
+## Neu in 3.0.5 (weiterhin enthalten)
 - Sieben eigene, unterscheidbare Signaltöne: Nachricht, Alles OK, Hilfe, SOS/Notfall, Familienalarm, Testalarm und Software-Update.
-- Einstellungen → Benachrichtigungen → Töne & Alarme: Lautstärke 20–100 % (relativ zur sicheren Hardwareverstärkung), normale Töne stumm, aktiven Alarm lokal stoppen. Admin → Gerät/Anzeige → Töne & Alarme: pro Ereignis Standard, Alternative oder Aus; lokale Hörprobe ohne Funknachricht; Notfall/Familienalarm trotz Stummmodus wählbar.
+- Einstellungen → Benachrichtigungen → Töne & Alarme: Lautstärke 20–100 % (relativ zur sicheren Hardwareverstärkung), normale Töne stumm, aktiven Alarm lokal stoppen. Admin → Töne/Meldungen → Töne & Alarme: pro Ereignis Standard, Alternative oder Aus; lokale Hörprobe ohne Funknachricht; Notfall/Familienalarm trotz Stummmodus wählbar.
 - Die neue Tonsteuerung nutzt den bestehenden I2S-Lautsprecher. Der Standard ist 80 %, normale Töne an, Notfall trotz Stumm an. Die Einstellungen werden im NVS gespeichert. Notfall/Familienalarm wiederholen für ca. 12 Sekunden, niedrigere Prioritäten unterbrechen den Alarm nicht. Kanal 2 wird über den Platz, nicht den Namen erkannt; andere Kanäle bleiben normale Nachrichten. Testalarme sind keine Notfälle. Ton und Zustellbestätigung sind voneinander unabhängig.
 - OTA-Update 3.0.4 → 3.0.5 über das normale öffentliche GitHub-Release (PMU2). Automatische Prüfung beim Start nach WLAN; beim verfügbaren Update Hinweis auf Home und optionaler Ton. Keine automatische Installation ohne Zustimmung.
 - Vor Nutzung als Notfalllösung: zwei Geräte vor Ort testen; kein Ersatz für amtliche Warnsysteme oder Notruf.
@@ -47,15 +54,15 @@ Admin → GPS/Karte → SD-Karte neu einlesen → Kartenstil wählen → NUR OFF
 ```sh
 python -m pip install platformio==6.2.0 cryptography
 python setup.py --build
-python tools/release.py collect --build checkout/firmware/.pio/build/t-deck-tft --out dist --version 3.0.5
-python tests/test_release.py dist/PHANTOM-MESH-TDeck-OTA.bin checkout/firmware/.pio/build/t-deck-tft/partitions.bin 3.0.5
+python tools/release.py collect --build checkout/firmware/.pio/build/t-deck-tft --out dist --version 3.0.6
+python tests/test_release.py dist/PHANTOM-MESH-TDeck-OTA.bin checkout/firmware/.pio/build/t-deck-tft/partitions.bin 3.0.6
 ```
 Die Quellen sind als kumulative Git-Patches mit gepinnten Upstream-Commits enthalten; es handelt sich nicht um ein bereits ausgechecktes vollständiges SDK. setup.py lädt die Originalquellen, Submodule und den Toolchain-Abhängigkeiten. Lizenztexte und Autorenhinweise bleiben erhalten. HISTORIE-2.9.3.md enthält ältere Details, nicht den aktuellen Prüfstatus. Actions wurden lokal vorbereitet, nicht auf GitHub ausgeführt.
 
 ## 4. GitHub
 Keine Schlüsselerstellung oder Signatur. Nach Übernahme ins bestehende Repository: Commit und Push. GitHub Actions nutzt den automatisch bereitgestellten GITHUB_TOKEN mit Contents write nur im Releasejob.
 ## 5. Updates
-START-HIER-3.0.5.txt erklärt den OTA-Test. 3.0.4 akzeptiert 3.0.5 über GitHub oder SD; 3.0.3 nur zuverlässig per SD. Ein signaturpflichtiges Altgerät akzeptiert PMU2 nicht. Nach Wechsel genügt VERSION erhöhen und Push. SD: nur PHANTOM-MESH-UPDATE.pmu aus dem vertrauenswürdigen Release nach /phantom-ota/. Keine separate Authentisierung der Firmware – kompromittierte GitHub-Releases oder manipulierte SD-Pakete können neue Prüfsummen enthalten.
+START-HIER-3.0.6.txt erklärt den OTA-Test. 3.0.4 und 3.0.5 akzeptieren 3.0.6 über GitHub oder SD; 3.0.3 nur zuverlässig per SD. Ein signaturpflichtiges Altgerät akzeptiert PMU2 nicht. Nach Wechsel genügt VERSION erhöhen und Push. SD: nur PHANTOM-MESH-UPDATE.pmu aus dem vertrauenswürdigen Release nach /phantom-ota/. Keine separate Authentisierung der Firmware – kompromittierte GitHub-Releases oder manipulierte SD-Pakete können neue Prüfsummen enthalten.
 
 ## 6. Rollback und Abnahme
 App0: 0x10000–0x64ffff; App1: 0x650000–0xc8ffff. Beide 0x640000 = 6.553.600 Byte. OTADATA 0xe000 (8 KiB), NVS 0x9000. Update schreibt ausschließlich in den anderen App-Slot, erst bei gültigem Image und SHA-256 wechselt die Bootpartition.

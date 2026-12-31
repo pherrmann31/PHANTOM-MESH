@@ -69,8 +69,34 @@ auto verifyPage=[&](A::Page pg,bool admin) {
             return false;
         }
     }
+    for (uint32_t i=0;i<lv_obj_get_child_count(objects.tab_page_basic_settings);++i) {
+        auto *child=lv_obj_get_child(objects.tab_page_basic_settings,i);
+        if (lv_obj_is_hidden(child)) continue;
+        if (child==dashboard.menuActions[A::Back] && pg!=A::SetupPage) continue;
+        if (!distinct.count(child)) {
+            fprintf(stderr,"Unregistered visible row on page %d\n",int(pg));
+            return false;
+        }
+    }
+    if (!lv_obj_is_hidden(objects.basic_settings_alert_button)) return false;
     return true;
 };
+for (bool admin : {false,true}) {
+    dashboard.setAdminMode(admin);
+    for (auto page : {A::SetupPage,A::DisplayPage,A::NotificationsPage,A::BluetoothPage,A::RadioPage,A::NetworkPage,A::MessagePage,A::NodesPage,A::SecurityPage,A::SystemPage,A::DiagnosticsPage}) {
+        lv_obj_set_hidden(objects.basic_settings_alert_button,false); // reproduce legacy initialization leak
+        dashboard.setSettingsPage(page);
+        if (!verifyPage(dashboard.settingsPage,admin)) return 81;
+    }
+}
+dashboard.setSettingsPage(A::MessagePage);
+if(lv_obj_is_hidden(dashboard.menuActions[A::ChatChannels]) || lv_obj_is_hidden(dashboard.menuActions[A::MessageDiagnostics]) || !lv_obj_is_hidden(dashboard.menuActions[A::TechnicalStatus])) return 82;
+dashboard.setSettingsPage(A::NotificationsPage);
+if(lv_obj_is_hidden(dashboard.menuActions[A::SoundSettings]) || lv_obj_is_hidden(dashboard.menuActions[A::BellMode])) return 83;
+dashboard.setSettingsPage(A::DisplayPage);
+if(!lv_obj_is_hidden(dashboard.menuActions[A::SoundSettings])) return 84;
+dashboard.setAdminMode(false);
+puts("PASS: all settings pages in both modes; leaked legacy ringtone forcibly hidden.");
 if(!verifyPage(A::SetupPage,false))return 24;
 if (lv_obj_is_hidden(dashboard.menuActions[A::UserFirmwareUpdate]) || !lv_obj_is_hidden(dashboard.menuActions[A::FirmwareUpdate])) return 78;
 if (!lv_obj_is_hidden(dashboard.homeUpdate)) return 79;
@@ -138,7 +164,7 @@ dashboard.setSettingsPage(A::BluetoothPage);save("dashboard-preview/bluetooth_se
 if(!lv_obj_is_hidden(dashboard.menuActions[A::BluetoothStart]))return 37;
 
 dashboard.setSettingsPage(A::DisplayPage);save("dashboard-preview/display.ppm");
-dashboard.setSettingsPage(A::NotificationsPage);dashboard.setMenuText(A::BellMode,"BANNER: AN | TON: AN");save("dashboard-preview/notifications.ppm");
+dashboard.setSettingsPage(A::NotificationsPage);dashboard.setMenuText(A::BellMode,"NACHRICHTEN-BANNER: AN");save("dashboard-preview/notifications.ppm");
 dashboard.setSettingsPage(A::SetupPage);
 lv_obj_set_hidden(objects.controller_panel,true);lv_obj_set_hidden(objects.top_settings_panel,true);
 lv_obj_set_hidden(dashboard.pinPanel,false);lv_obj_set_hidden(dashboard.pinTop,false);
@@ -163,7 +189,7 @@ dashboard.setMenuText(A::MqttToggle,"MQTT: AUS (Neustart)");
 dashboard.setMenuText(A::FtpToggle,"DATEITRANSFER / FTP: AUS");
 dashboard.setMenuText(A::MemoryToggle,"RAM-ANZEIGE: AUS");
 struct PageRender {A::Page page;const char *name;};
-for(auto entry:{PageRender{A::RadioPage,"radio"},PageRender{A::NetworkPage,"network"},PageRender{A::DisplayPage,"device"},PageRender{A::SecurityPage,"security"},PageRender{A::NodesPage,"nodes_settings"},PageRender{A::SystemPage,"system"},PageRender{A::DiagnosticsPage,"diagnostics"}}) {
+for(auto entry:{PageRender{A::NotificationsPage,"admin_notifications"},PageRender{A::MessagePage,"message_settings"},PageRender{A::RadioPage,"radio"},PageRender{A::NetworkPage,"network"},PageRender{A::DisplayPage,"device"},PageRender{A::SecurityPage,"security"},PageRender{A::NodesPage,"nodes_settings"},PageRender{A::SystemPage,"system"},PageRender{A::DiagnosticsPage,"diagnostics"}}) {
     dashboard.setSettingsPage(entry.page);
     if(!verifyPage(entry.page,true))return 29;
     char path[100];snprintf(path,sizeof(path),"dashboard-preview/%s.ppm",entry.name);save(path);

@@ -1,4 +1,4 @@
-"""Render/test actual update presentation with LVGL and simulated signed offer.
+"""Render/test actual update presentation with LVGL and simulated checksum-verified offer.
 No network, device flash or real update occurs.
 Usage: python test_update_dialog.py <device-ui> <lvgl> <liblvgl.a> <preview.ppm>
 """
@@ -20,7 +20,7 @@ header=r'''
 #include <atomic>
 #include <functional>
 using namespace phantom;
-#define PHANTOM_RELEASE_VERSION "3.0.5"
+#define PHANTOM_RELEASE_VERSION "3.0.6"
 namespace sound { enum Event { Update }; }
 void phantomSoundRequest(unsigned,bool){}
 LV_FONT_DECLARE(ui_font_montserrat_14)
@@ -61,7 +61,7 @@ int main(int argc,char **argv){
     lv_display_set_flush_cb(d,flush);
     lv_display_set_theme(d,lv_theme_default_init(d,lv_color_hex(0x176b0a),lv_color_hex(0x2cff05),true,&ui_font_montserrat_14));
     homeButton=lv_button_create(lv_screen_active());lv_label_create(homeButton);
-    stableCandidate={{"3.0.6","stable"},Stable,true};
+    stableCandidate={{"3.0.7","stable"},Stable,true};
     lv_tick_inc(11000);
     isHome=false;tick(nullptr);assert(!panel);
     isHome=true;isUser=false;tick(nullptr);assert(!panel);

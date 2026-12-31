@@ -17,3 +17,5 @@ build.log
 tests.log
 release-package/
 *.pmu
+
+menu-test/

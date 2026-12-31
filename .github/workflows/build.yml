@@ -42,6 +42,12 @@ jobs:
           g++ -std=c++17 -Icheckout/device-ui/include tests/test_sound.cpp -o test-sound
           ./test-sound | tee -a tests.log
           python tests/test_https_config.py checkout/firmware/sdkconfig.t-deck-tft | tee -a tests.log
+      - name: Test full LCD menu visibility (host LVGL)
+        run: |
+          set -o pipefail
+          cmake -S tests -B menu-test -G Ninja -DLVGL_DIR="$PWD/checkout/firmware/.pio/libdeps/t-deck-tft/lvgl" -DUI_DIR="$PWD/checkout/device-ui" -DFIRMWARE_DIR="$PWD/checkout/firmware"
+          cmake --build menu-test --target phantom_dashboard -j2
+          ctest --test-dir menu-test --output-on-failure -R dashboard_layout | tee -a tests.log
       - uses: actions/upload-artifact@v4
         with:
           name: phantom-mesh-verified-build

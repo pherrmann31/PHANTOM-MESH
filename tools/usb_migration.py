@@ -34,8 +34,8 @@ def existing_app(slot_data):
     return data
 def main():
     from serial.tools.list_ports import comports
-    image=ROOT/"PHANTOM-MESH-3.0.5-TDeck-USB-update.bin"
-    version="3.0.5"
+    image=ROOT/"PHANTOM-MESH-3.0.6-TDeck-USB-update.bin"
+    version="3.0.6"
     if not image.exists():image=ROOT/"dist"/"PHANTOM-MESH-TDeck-OTA.bin"
     digest=check_image(image.read_bytes(),version)
     print("Nur T-Deck/T-Deck Plus LCD mit vorhandener PHANTOM-Firmware, 16 MB.")
@@ -62,7 +62,7 @@ def main():
     print(f"Bestätigter Startslot app{slot}, {hex(offset)}, SHA256 neue App {digest}")
     print("Es wird ausschließlich die bisherige App ersetzt. NVS und SD werden nicht absichtlich verändert.")
     print("Für diesen USB-Wechsel kein automatisches Rollback; das vollständige Backup bleibt erhalten.")
-    if input("PHANTOM MESH 3.0.5 an diesem Slot schreiben? [FLASH]: ").strip().upper()!="FLASH":
+    if input("PHANTOM MESH 3.0.6 an diesem Slot schreiben? [FLASH]: ").strip().upper()!="FLASH":
         raise SystemExit("Nur Backup erstellt, keine Firmware geschrieben.")
     esp("write-flash",hex(offset),image)
     esp("verify-flash",hex(offset),image)
