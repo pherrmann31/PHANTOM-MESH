@@ -8,8 +8,26 @@ ui,lvgl,lib,preview=map(lambda x:Path(x).resolve(),sys.argv[1:])
 source=(ui/'source/graphics/TFT/PhantomUpdate.cpp').read_text()
 current=re.search(r'PHANTOM_RELEASE_VERSION \"([^\"]+)\"',(ui/'source/graphics/TFT/PhantomReleaseConfig.h').read_text()).group(1)
 major,minor,patch=map(int,current.split('.')); next_version=f'{major}.{minor}.{patch+1}'
-tick=source[source.index('void setButtonText('):source.index('}\nvoid beginUpdater(')]
-open_code=source[source.index('void openUpdater(bool technical) {'):source.index('\n}\n#else')]
+# Extract only the tested functions, not the surrounding namespace or nearby
+# firmware-only services. The canonical source formats top-level function
+# closing braces at column zero; nested blocks are indented.
+def function_body(signature):
+    start=source.index(signature)
+    end=re.search(r'^}\s*$',source[start:],re.M)
+    if not end:
+        raise ValueError(f'Cannot extract C++ function: {signature}')
+    return source[start:start+end.start()+1]+'\n'
+
+start=source.index('void setButtonText(')
+helper=source[start:source.index('\n',start)]+'\n'
+assert helper.rstrip().endswith('}') and 'void setButtonText(' in helper
+tick=helper+function_body('void tick(lv_timer_t*) {')
+open_code=function_body('void openUpdater(bool technical) {')
+# Regression: 3.0.8 added the SD loader between tick and beginUpdater.
+# The presentation test must never copy the loader or namespace closure.
+assert 'phantomSoundLoadWav' not in tick+open_code
+assert 'void beginUpdater(' not in tick+open_code
+
 header=r'''
 #include "lvgl.h"
 #include "graphics/view/TFT/PhantomUpdatePolicy.h"

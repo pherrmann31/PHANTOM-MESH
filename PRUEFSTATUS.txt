@@ -1,14 +1,11 @@
-PHANTOM MESH 3.0.8 | SOUND UPDATE – QUELLCODE-RELEASEKANDIDAT
-PASS: Exakter Ausgangsstand 3.0.7 Korrektur 1; 31 UI-/8 Firmware-Patchdateien
-auf synthetischen Kontext-Fixtures geprüft; Upstream-Seiten unverändert.
-PASS: 20 unterschiedliche Signale, 10 SD-Plätze, migrationsfähiges Profil,
-individuelle Lautstärke, Mute, Priorität, WAV-Header-/Größenprüfung.
-PASS: tatsächlicher Firmware-Worker mit simuliertem Audio/NVS/SD, Fehlerpfade,
-Preemption, Stop und Cleanup; tatsächlicher SD-Loader mit simuliertem IStorage.
-PASS: bisherige Quell-/Host-Regressionen und WAV-Konverter (TESTS-3.0.8.txt).
-PASS: Workflow-Syntax geprüft; alle Release-Gates und Diagnose-Artefakte erhalten.
-OFFEN: vollständiges Anwenden auf tatsächliche Upstream-Quellen; ESP32-S3-Build,
-echter LVGL-Test, neue Image-/PMU-Prüfung, Audio-/SD-Hardwaretests inklusive
-gemeinsamem SPI, Audio-Worker, Gain, Trackball und realer Wiedergabequalität.
-3.0.7 Korrektur 1: Ergebnis des erneuten GitHub-Laufs nicht bekannt.
+PHANTOM MESH 3.0.8 | SOUND UPDATE – KORREKTUR 1
+Laut GitHub-Lauf #13: Firmware und vorherige Prüfungen erfolgreich bis zum
+Host-LCD-Test; dashboard_layout bestanden, Sound-Dialog bestanden.
+Fehler ausschließlich beim Kompilieren des erzeugten Update-Dialog-Testcodes:
+falsche Extraktionsgrenze nahm WAV-Leser und Namespace-Klammer mit.
+PASS lokal: Funktionsgenaue Extraktion, C++-Syntax mit LVGL-Deklarationsmock,
+Python-Syntax, Original-ZIP-Abgleich. Firmware/UI-Patches, VERSION und Workflow
+bytegleich zur vorherigen 3.0.8. Keine Tests übersprungen.
+OFFEN: vollständiger erneuter GitHub-Lauf mit echtem LVGL-Update-Dialog,
+Veröffentlichung und physische Audio-/SD-/Geräteprüfung.
 Keine Firmware-BIN/PMU im Archiv. Sprachnachrichten sind nicht enthalten.

@@ -2,3 +2,4 @@
 8fa8a58a60e4b7d1ae6ff241f30c796d22532dd3d0c94ff7c476764b79b5536e  patches/device-ui.patch
 f1d94db4f9397847642d73a98872b8be0aefbfbae92d8765f24aeae3bd56036a  patches/firmware.patch
 a0931abff6cb5a990502ff7f08ad09ad9563b6e809d56ad1df7dd384f71aa2ba  .github/workflows/build.yml
+929cda09593c0f3952b4e990e4c3fad99e3622fd6a807fa411e7fa72c6e73abb  tests/test_update_dialog.py

@@ -24,3 +24,11 @@ PASS: WAV converter creates canonical mono PCM16/16kHz.
 PASS: Git-Patchprüfung (synthetische Kontext-Fixtures), YAML-Syntax, Release hängt von erfolgreichem Build ab.
 
 Nicht ausgeführt: vollständiger Firmware-Build, echtes LVGL-Rendering/Bedienung, Image-/PMU-Tests mit neuer BIN, physische SD-/Audio-/Funkprüfungen.
+
+Korrektur 1, GitHub-Lauf #13 (Nutzerprotokoll):
+PASS: echter dashboard_layout (0.16 s), echter Sound-Dialog.
+FAIL: test_update_dialog.py – extrahierter Testcode enthielt SD-Service.
+PASS lokal nach Korrektur: extrahierte Dialogfunktionen entsprechen der
+3.0.7-Testbasis; zusätzlicher Service verschiebt Grenzen nicht mehr;
+vollständiger erzeugter C++-Test syntaxgeprüft mit LVGL-Deklarationsmock.
+Nicht erneut ausgeführt: echter LVGL-Update-Dialog und Firmware-Build.
