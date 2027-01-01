@@ -6,6 +6,7 @@ using F=phantom::FamilyNetwork;
 int main(){
     F f;constexpr uint32_t self=0x12345678,peer=0x87654321;
     assert(f.statusOf("[STATUS] Alles OK.")==F::Okay);
+    assert(f.statusOf("[status]")==F::Okay&&f.statusOf("[Status] frei")==F::Okay&&f.statusOf("[STATUSX]")==F::Unknown);
     assert(f.statusOf("[ALARM] test")==F::Alarm);
     assert(f.idOf("[NOTFALL] test [ID:DEADBEEF]")==0xDEADBEEF);
     assert(!f.idOf(" [ID:DEADBEEG]"));

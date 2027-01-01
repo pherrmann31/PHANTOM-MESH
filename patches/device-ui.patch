@@ -368,13 +368,13 @@ index 0000000..e060974
 +    return (next&255)>(old&255)||((next&255)==(old&255)&&(!(next&256)||(old&256)));
 +}
 +inline Event classify(const uint8_t *p,size_t n,bool family) {
-+    auto has=[&](const char *s){size_t k=std::strlen(s);return n>=k&&std::memcmp(p,s,k)==0;};
++    auto has=[&](const char *s){size_t k=std::strlen(s);if(!p||n<k)return false;for(size_t i=0;i<k;++i){unsigned c=p[i];if(c>='a'&&c<='z'&&s[0]=='['&&s[k-1]==']')c-=32;if(c!=unsigned(s[i]))return false;}return true;};
 +    if(family){
 +        if(has("[NOTFALL]"))return Emergency;
 +        if(has("[ALARM]"))return Alarm;
 +        if(has("[HILFE]"))return Help;
 +        if(has("[TEST]"))return Test;
-+        if(has("[STATUS] Alles OK"))return Okay;
++        if(has("[STATUS]"))return Okay;
 +        if(has("[ACK:")||has("[TACK:"))return None;
 +    }
 +    return Message;
@@ -1527,11 +1527,11 @@ index 0000000..cebcc7c
 +    auto &m=members[nextMember++%32];m=Member{};m.node=node;return m;
 +}
 +FamilyNetwork::Status FamilyNetwork::statusOf(const char *text) {
-+    if(!strncmp(text,"[STATUS]",8))return Okay;
-+    if(!strncmp(text,"[HILFE]",7))return Help;
-+    if(!strncmp(text,"[NOTFALL]",9))return Emergency;
-+    if(!strncmp(text,"[ALARM]",7))return Alarm;
-+    if(!strncmp(text,"[TEST]",6))return Test;
++    auto has=[&](const char *p){if(!text)return false;for(size_t i=0;p[i];++i){unsigned c=(unsigned char)text[i];if(c>='a'&&c<='z')c-=32;if(c!=unsigned(p[i]))return false;}return true;}; if(has("[STATUS]"))return Okay;
++    if(has("[HILFE]"))return Help;
++    if(has("[NOTFALL]"))return Emergency;
++    if(has("[ALARM]"))return Alarm;
++    if(has("[TEST]"))return Test;
 +    return Unknown;
 +}
 +static bool hex8(const char *p,uint32_t &out) {
@@ -6948,8 +6948,8 @@ diff --git a/source/graphics/TFT/TFTView_320x240.cpp b/source/graphics/TFT/TFTVi
 +        if(e.sent?e.requestId:e.messageId)n+=snprintf(extra+n,sizeof(extra)-n,"\nID: %08lX",(unsigned long)(e.sent?e.requestId:e.messageId));
 +        if(e.readTime && VALID_TIME(e.readTime))n+=snprintf(extra+n,sizeof(extra)-n,"\nGelesen: %02lu:%02lu:%02lu",(unsigned long)((e.readTime/3600)%24),(unsigned long)((e.readTime/60)%60),(unsigned long)(e.readTime%60));
 +    }
-+    lv_label_set_recolor(label,false);
-+    lv_label_set_text_fmt(label,"%s%s",e.text.c_str(),extra);
++    const auto kind=phantom::FamilyNetwork::statusOf(e.text.c_str()); const bool dark=Themes::get()==Themes::eDark; const char *color=nullptr; size_t prefix=0; switch(kind){case phantom::FamilyNetwork::Okay:color=dark?"2CFF05":"176B0A";prefix=8;break;case phantom::FamilyNetwork::Help:color=dark?"EAB308":"805900";prefix=7;break;case phantom::FamilyNetwork::Emergency:color=dark?"FF6666":"B91C1C";prefix=9;break;case phantom::FamilyNetwork::Alarm:color=dark?"F97316":"9A3412";prefix=7;break;case phantom::FamilyNetwork::Test:color=dark?"60A5FA":"1D4ED8";prefix=6;break;default:break;}
++    lv_label_set_recolor(label,color!=nullptr); if(color){std::string rendered="#";rendered+=color;rendered+=' ';rendered+=e.text.substr(0,prefix);rendered+='#';for(char c:e.text.substr(prefix)){rendered+=c;if(c=='#')rendered+='#';}rendered+=extra;lv_label_set_text(label,rendered.c_str());}else lv_label_set_text_fmt(label,"%s%s",e.text.c_str(),extra);
 +    bool confirmed=e.readCount()>0;
 +    bool failure=e.status==LogMessage::eFailed||e.status==LogMessage::eNoResponse;
 +    if(e.sent) {lv_obj_set_style_border_color(label,confirmed?lv_color_hex(0x2cff05):failure?lv_color_hex(0xff7777):e.status==LogMessage::eAcked?lv_color_white():lv_color_hex(0x727272),LV_PART_MAIN);lv_obj_set_style_border_width(label,(confirmed||failure)?2:1,LV_PART_MAIN);}

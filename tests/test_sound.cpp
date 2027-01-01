@@ -9,6 +9,9 @@ int main(){
     assert(kind("[NOTFALL] Hilfe",true)==Emergency&&kind("[ALARM] Text",true)==Alarm);
     assert(kind("[HILFE] Text",true)==Help&&kind("[TEST] ÜBUNG",true)==Test);
     assert(kind("[STATUS] Alles OK.",true)==Okay&&kind("[ACK:1234]",true)==None&&kind("[TACK:1234]",true)==None);
+    assert(kind("[STATUS]",true)==Okay&&kind("[status] frei",true)==Okay&&kind("[Status]",true)==Okay);
+    assert(kind("[hilfe]",true)==Help&&kind("[Notfall]",true)==Emergency&&kind("[alarm]",true)==Alarm&&kind("[test]",true)==Test);
+    assert(kind("[STATUSX]",true)==Message&&kind("x[STATUS]",true)==Message&&kind("[STATUS]",false)==Message);
     assert(kind("[NOTFALL",true)==Message&&kind("",true)==Message);
     assert(valid(Default)&&volume(Default)==4&&!muted(Default)&&overrideMute(Default));
     assert(!valid(0)&&!valid(Default|1u<<30)&&!valid(Default|(3u<<6)));

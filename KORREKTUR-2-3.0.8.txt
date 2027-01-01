@@ -1,0 +1,7 @@
+3.0.8 Korrektur 2
+STATUS, HILFE, NOTFALL, ALARM, TEST: vollstaendiges Praefix am Anfang,
+ASCII-Gross-/Kleinschreibung egal, beliebiger Folgetext. Ton weiterhin nur
+auf Familienkanal; ACK/TACK unveraendert. Chat: farbiges Praefix in beiden
+Richtungen, kontrastangepasste Farben im hellen Design. Resttext unveraendert.
+Lokale C++-Tests test_sound und test_blackout bestanden; Patch-Syntax geprueft.
+Vollstaendiger ESP32-Build, LVGL-Rendering und Hardwaretest noch ausstehend.
