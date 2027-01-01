@@ -1,0 +1,1 @@
+3.0.9 entspricht funktional 3.0.8 Korrektur 2. Nur Release-Version und aktuelle Anleitungen angepasst. Keine Sprachnachrichten. Vollstaendiger Build und Hardwaretest ausstehend.

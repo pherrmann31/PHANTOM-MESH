@@ -4375,7 +4375,7 @@ index 0000000..0699c61
 +++ b/source/graphics/TFT/PhantomReleaseConfig.h
 @@ -0,0 +1,2 @@
 +#pragma once
-+#define PHANTOM_RELEASE_VERSION "3.0.8"
++#define PHANTOM_RELEASE_VERSION "3.0.9"
 diff --git a/source/graphics/TFT/PhantomSound.cpp b/source/graphics/TFT/PhantomSound.cpp
 new file mode 100644
 index 0000000..4604165
