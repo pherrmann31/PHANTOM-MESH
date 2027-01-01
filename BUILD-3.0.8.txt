@@ -1,0 +1,13 @@
+PHANTOM MESH 3.0.8 | Sound Update – Quellcode-Releasekandidat
+Basis: PHANTOM-MESH-3.0.7-GitHub-Desktop-Korrektur-1.zip, Byte für Byte geprüft.
+Die gepinnten Upstream-Commits, Toolchain-Version und Build-Ziel bleiben unverändert.
+Der vollständige ESP32-S3-Build und echte LVGL-Test sind hier nicht ausführbar:
+PlatformIO, CMake/LVGL und vollständige Upstream-Quellen fehlen. GitHub-Abfrage
+schlug bei TLS-Zertifikatsprüfung fehl; keine TLS-Prüfung deaktiviert.
+Die Audio-Erweiterung verwendet den im bestehenden Patch belegten AudioThread,
+das bestehende I2S-Ausgangsobjekt, ESP8266Audio WAV/PROGMEM-Decoder sowie die
+vorhandene IStorage-Schnittstelle. Kompilierung gegen die tatsächlich gepinnte
+Bibliothek und Hardwareverhalten konnten nicht verifiziert werden.
+Keine neue BIN/PMU erzeugt. GitHub Actions baut und prüft das Release erst nach Push.
+Lauf #11 von 3.0.7 scheiterte am LCD-Test; kein Ergebnis zum korrigierten Lauf
+liegt hier vor. 3.0.8 übernimmt die vollständige Korrektur 1.

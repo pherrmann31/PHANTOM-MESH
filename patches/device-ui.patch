@@ -4370,20 +4370,20 @@ index 0000000..1702086
 +0x80,0x1c,0x80,0x00,0x00,0x00,
 diff --git a/source/graphics/TFT/PhantomReleaseConfig.h b/source/graphics/TFT/PhantomReleaseConfig.h
 new file mode 100644
-index 0000000..a14d1b3
+index 0000000..0699c61
 --- /dev/null
 +++ b/source/graphics/TFT/PhantomReleaseConfig.h
 @@ -0,0 +1,2 @@
 +#pragma once
-+#define PHANTOM_RELEASE_VERSION "3.0.7"
++#define PHANTOM_RELEASE_VERSION "3.0.8"
 diff --git a/source/graphics/TFT/PhantomSound.cpp b/source/graphics/TFT/PhantomSound.cpp
 new file mode 100644
-index 0000000..d838a6a
+index 0000000..4604165
 --- /dev/null
 +++ b/source/graphics/TFT/PhantomSound.cpp
-@@ -0,0 +1,111 @@
+@@ -0,0 +1,143 @@
 +#if defined(T_DECK) && defined(ARDUINO_ARCH_ESP32) && defined(VIEW_320x240)
-+#include "graphics/view/TFT/PhantomSound.h"
++#include "graphics/view/TFT/PhantomSoundProfile.h"
 +#include "lvgl.h"
 +#include "fonts.h"
 +#include <string>
@@ -4392,62 +4392,81 @@ index 0000000..d838a6a
 +namespace phantom {
 +namespace {
 +using namespace sound;
-+lv_obj_t *panel=nullptr,*body=nullptr,*status=nullptr;
++lv_obj_t *panel=nullptr,*body=nullptr,*status=nullptr,*heading=nullptr;
 +lv_group_t *group=nullptr;
 +lv_timer_t *timer=nullptr;
 +std::vector<std::pair<lv_indev_t*,lv_group_t*>> groupsBefore;
 +std::vector<std::pair<unsigned,lv_obj_t*>> controls;
 +std::function<bool()> access,bannerEnabled;
 +std::function<void()> toggleBanner;
-+bool adminMode=false;
-+enum { Volume=10, Mute=11, Override=12, Stop=13, Back=14, Banner=15, Preview=20 };
++bool adminMode=false,confirmReset=false,previewPending=false;
++Event editing=None;
++enum { Volume=10, Mute=11, Override=12, Stop=13, Back=14, Banner=15, Reset=16,
++       NextTone=20, PrevTone=21, EventVolume=22, Preview=23, ResetEvent=24 };
 +const char *names[]={"","Nachricht","Alles OK","Testalarm","Update","Hilfe","Familienalarm","SOS / Notfall"};
 +void dismiss(){
++    previewPending=false;
 +    if(timer){lv_timer_delete(timer);timer=nullptr;}
-+    if(panel){lv_obj_delete(panel);panel=nullptr;body=nullptr;status=nullptr;}
++    if(panel){lv_obj_delete(panel);panel=nullptr;body=nullptr;status=nullptr;heading=nullptr;}
 +    controls.clear();
 +    for(auto &entry:groupsBefore)lv_indev_set_group(entry.first,entry.second);
 +    groupsBefore.clear();
 +    if(group){lv_group_delete(group);group=nullptr;}
-+    access={};bannerEnabled={};toggleBanner={};
++    access={};bannerEnabled={};toggleBanner={};editing=None;
++}
++Profile current(){Profile p=migrate(Default);phantomSoundGetProfile(&p);return p;}
++std::string choiceName(unsigned n){
++    if(n<BuiltinCount)return namesBuiltin[n];
++    if(n==Off)return "Aus";
++    return "SD / "+std::string(n-BuiltinCount+1<10?"0":"")+std::to_string(n-BuiltinCount+1)+".wav";
 +}
 +void refresh(){
-+    auto c=phantomSoundConfig();
++    auto c=current();
 +    for(auto &entry:controls){
 +        unsigned cmd=entry.first;
 +        std::string t;
-+        if(cmd==Volume)t="LAUTSTÄRKE: "+std::to_string(volume(c)*20)+" %";
-+        else if(cmd==Mute)t=muted(c)?"NORMALE TÖNE: AUS":"NORMALE TÖNE: AN";
++        if(cmd==Volume)t="LAUTSTÄRKE: "+std::to_string(volume(c.global)*20)+" %";
++        else if(cmd==Mute)t=muted(c.global)?"NORMALE TÖNE: AUS":"NORMALE TÖNE: AN";
 +        else if(cmd==Banner&&bannerEnabled)t=bannerEnabled()?"NACHRICHTEN-BANNER: AN":"NACHRICHTEN-BANNER: AUS";
-+        else if(cmd==Override)t=overrideMute(c)?"NOTFALL TROTZ STUMM: AN":"NOTFALL TROTZ STUMM: AUS";
-+        else if(cmd>=Message&&cmd<=Last){
-+            const char *variants[]={"Standard","Alternative","Aus"};
-+            t=std::string(names[cmd])+": "+variants[variant(c,Event(cmd))];
-+        } else continue;
++        else if(cmd==Override)t=overrideMute(c.global)?"NOTFALL TROTZ STUMM: AN":"NOTFALL TROTZ STUMM: AUS";
++        else if(cmd>=Message&&cmd<=Last)t=std::string(names[cmd])+": "+choiceName(c.choice[cmd]);
++        else if(editing!=None&&cmd==NextTone)t="> "+choiceName(c.choice[editing]);
++        else if(editing!=None&&cmd==EventVolume)t=c.gain[editing]?"TONPEGEL: "+std::to_string(c.gain[editing]*20)+" %":"TONPEGEL: GLOBAL";
++        else continue;
 +        lv_label_set_text(lv_obj_get_child(entry.second,0),t.c_str());
 +    }
 +}
++void render();
 +void click(lv_event_t *e){
 +    unsigned cmd=(uintptr_t)lv_event_get_user_data(e);
-+    if(cmd==Back){dismiss();return;}
-+    if(!access||!access()){dismiss();return;}
-+    if(cmd==Banner&&!adminMode&&toggleBanner){toggleBanner();refresh();return;}
-+    if(cmd==Stop){phantomSoundStop();lv_label_set_text(status,"Ton gestoppt.");return;}
-+    if(cmd>=Preview+Message&&cmd<=Preview+Last){
-+        if(!adminMode)return;
-+        auto event=Event(cmd-Preview);
-+        if(variant(phantomSoundConfig(),event)==2){lv_label_set_text(status,"Dieser Ton ist ausgeschaltet.");return;}
-+        phantomSoundRequest(event,true);lv_label_set_text(status,"Lokale Hörprobe – kein Funkalarm.");return;
++    if(cmd==Back){
++        if(editing!=None){editing=None;render();}
++        else dismiss();
++        return;
 +    }
-+    auto c=phantomSoundConfig();
-+    if(cmd==Volume)c=(c&~15u)|(volume(c)%5+1);
-+    else if(cmd==Mute)c^=1u<<4;
-+    else if(cmd==Override&&adminMode)c^=1u<<5;
-+    else if(cmd>=Message&&cmd<=Last&&adminMode){
-+        unsigned shift=6+2*(cmd-1);
-+        c=(c&~(3u<<shift))|(((variant(c,Event(cmd))+1)%3)<<shift);
++    if(!access||!access()){dismiss();return;}
++    if(cmd!=Reset)confirmReset=false;
++    if(cmd==Banner&&!adminMode&&toggleBanner){toggleBanner();refresh();return;}
++    if(cmd==Stop){phantomSoundStop();previewPending=false;lv_label_set_text(status,"Ton gestoppt.");return;}
++    if(cmd>=Message&&cmd<=Last&&adminMode){editing=Event(cmd);render();return;}
++    auto c=current();
++    if(cmd==Preview&&adminMode&&editing!=None){
++        if(c.choice[editing]==Off){lv_label_set_text(status,"Dieser Ton ist ausgeschaltet.");return;}
++        phantomSoundRequest(editing,true);previewPending=wavChoice(c.choice[editing]);lv_label_set_text(status,"Lokale Hörprobe – kein Funkalarm.");return;
++    }
++    previewPending=false;
++    if(cmd==Volume)c.global=(c.global&~15u)|(volume(c.global)%5+1);
++    else if(cmd==Mute)c.global^=1u<<4;
++    else if(cmd==Override&&adminMode)c.global^=1u<<5;
++    else if(adminMode&&editing!=None&&(cmd==NextTone||cmd==PrevTone))
++        c.choice[editing]=(c.choice[editing]+(cmd==NextTone?1:Off))%(Off+1);
++    else if(adminMode&&editing!=None&&cmd==EventVolume)c.gain[editing]=(c.gain[editing]+1)%6;
++    else if(adminMode&&editing!=None&&cmd==ResetEvent){c.choice[editing]=fallback(editing);c.gain[editing]=0;}
++    else if(adminMode&&cmd==Reset){
++        if(!confirmReset){confirmReset=true;lv_label_set_text(status,"Zum Zurücksetzen erneut tippen.");return;}
++        confirmReset=false;c=migrate(Default);
 +    }else return;
-+    if(phantomSoundSave(c)){lv_label_set_text(status,"Gespeichert.");refresh();}
++    if(phantomSoundSetProfile(&c)){lv_label_set_text(status,"Gespeichert.");refresh();}
 +    else lv_label_set_text(status,"Speichern fehlgeschlagen.");
 +}
 +lv_obj_t *button(lv_obj_t *parent,unsigned cmd,const char *label,int width=100){
@@ -4458,51 +4477,64 @@ index 0000000..d838a6a
 +    lv_group_add_obj(group,b);lv_obj_add_event_cb(b,click,LV_EVENT_CLICKED,(void*)(uintptr_t)cmd);
 +    controls.emplace_back(cmd,b);return b;
 +}
++void render(){
++    confirmReset=false;previewPending=false;
++    controls.resize(1); // fixed Back is never rebuilt or scrolled
++    lv_obj_clean(body);lv_obj_scroll_to_y(body,0,LV_ANIM_OFF);
++    lv_label_set_text(heading,editing==None?"TÖNE":names[editing]);
++    status=lv_label_create(body);lv_obj_set_width(status,lv_pct(100));lv_label_set_long_mode(status,LV_LABEL_LONG_WRAP);lv_label_set_text(status,editing==None?"Tippen zum Ändern.":"Ton auswählen, danach Hörprobe.");lv_obj_set_style_text_font(status,&ui_font_montserrat_14,0);lv_obj_set_style_text_color(status,lv_color_white(),0);
++    if(editing!=None){
++        button(body,NextTone,"TON");button(body,PrevTone,"VORHERIGER TON");
++        button(body,EventVolume,"TONPEGEL");button(body,Preview,"HÖRPROBE");
++        button(body,Stop,"TON STOPPEN");button(body,ResetEvent,"STANDARDTON");
++    }else{
++        button(body,Volume,"LAUTSTÄRKE");button(body,Mute,"NORMALE TÖNE");button(body,Stop,"ALARM LOKAL STOPPEN");
++        if(!adminMode&&bannerEnabled&&toggleBanner)button(body,Banner,"NACHRICHTEN-BANNER");
++        if(adminMode){
++            button(body,Override,"NOTFALL TROTZ STUMM");
++            const Event eventOrder[]={Message,Okay,Help,Emergency,Alarm,Test,Update};
++            for(auto e:eventOrder)button(body,e,names[e]);
++            button(body,Reset,"STANDARDEINSTELLUNGEN");
++        }
++    }
++    refresh();
++}
 +}
 +void openSounds(bool admin,std::function<bool()> allowed,std::function<bool()> readBanner,std::function<void()> changeBanner){
 +    if(panel||!allowed||!allowed())return;
-+    adminMode=admin;access=std::move(allowed);bannerEnabled=std::move(readBanner);toggleBanner=std::move(changeBanner);
++    adminMode=admin;access=std::move(allowed);bannerEnabled=std::move(readBanner);toggleBanner=std::move(changeBanner);editing=None;
 +    panel=lv_obj_create(lv_layer_top());lv_obj_set_size(panel,308,232);lv_obj_center(panel);
 +    lv_obj_set_style_bg_color(panel,lv_color_black(),0);lv_obj_set_style_bg_opa(panel,LV_OPA_COVER,0);
 +    lv_obj_set_style_border_color(panel,lv_color_hex(0x2cff05),0);lv_obj_set_style_border_width(panel,2,0);
 +    lv_obj_set_style_pad_all(panel,5,0);lv_obj_set_style_pad_row(panel,3,0);
 +    lv_obj_set_flex_flow(panel,LV_FLEX_FLOW_COLUMN);lv_obj_set_scrollable(panel,false);
-+    auto *title=lv_label_create(panel);lv_label_set_text(title,"TÖNE");
-+    lv_obj_set_style_text_font(title,&ui_font_montserrat_16,0);lv_obj_set_style_text_color(title,lv_color_hex(0x2cff05),0);
++    heading=lv_label_create(panel);lv_label_set_text(heading,"TÖNE");
++    lv_obj_set_style_text_font(heading,&ui_font_montserrat_16,0);lv_obj_set_style_text_color(heading,lv_color_hex(0x2cff05),0);
 +    group=lv_group_create();
 +    for(auto *d=lv_indev_get_next(nullptr);d;d=lv_indev_get_next(d))if(lv_indev_get_type(d)==LV_INDEV_TYPE_KEYPAD||lv_indev_get_type(d)==LV_INDEV_TYPE_ENCODER){groupsBefore.emplace_back(d,lv_indev_get_group(d));lv_indev_set_group(d,group);}
 +    button(panel,Back,"ZURÜCK");
-+    // Fixed header and return button; only the controls below scroll.
 +    body=lv_obj_create(panel);lv_obj_set_width(body,lv_pct(100));lv_obj_set_height(body,0);lv_obj_set_flex_grow(body,1);
 +    lv_obj_set_style_bg_opa(body,LV_OPA_TRANSP,0);lv_obj_set_style_border_width(body,0,0);
 +    lv_obj_set_style_pad_all(body,0,0);lv_obj_set_style_pad_row(body,3,0);
 +    lv_obj_set_flex_flow(body,LV_FLEX_FLOW_COLUMN);lv_obj_set_scroll_dir(body,LV_DIR_VER);
-+    status=lv_label_create(body);lv_obj_set_width(status,lv_pct(100));lv_label_set_long_mode(status,LV_LABEL_LONG_WRAP);lv_label_set_text(status,"Tippen zum Ändern.");lv_obj_set_style_text_font(status,&ui_font_montserrat_14,0);lv_obj_set_style_text_color(status,lv_color_white(),0);
-+    button(body,Volume,"LAUTSTÄRKE");button(body,Mute,"NORMALE TÖNE");button(body,Stop,"ALARM LOKAL STOPPEN");
-+    if(!admin&&bannerEnabled&&toggleBanner)button(body,Banner,"NACHRICHTEN-BANNER");
-+    if(admin){
-+        button(body,Override,"NOTFALL TROTZ STUMM");
-+        const Event eventOrder[]={Message,Okay,Help,Emergency,Alarm,Test,Update};
-+        for(auto e:eventOrder){
-+            auto *row=lv_obj_create(body);lv_obj_set_size(row,lv_pct(100),35);lv_obj_set_style_bg_opa(row,LV_OPA_TRANSP,0);lv_obj_set_style_border_width(row,0,0);lv_obj_set_style_pad_all(row,0,0);lv_obj_set_style_pad_column(row,3,0);lv_obj_set_flex_flow(row,LV_FLEX_FLOW_ROW);
-+            button(row,e,names[e],74);button(row,Preview+e,"TEST",24);
-+        }
-+    }
-+    refresh();
-+    timer=lv_timer_create([](lv_timer_t*){if(!access||!access())dismiss();},250,nullptr);
++    render();
++    timer=lv_timer_create([](lv_timer_t*){
++        if(!access||!access()){dismiss();return;}
++        if(previewPending&&phantomSoundWavStatus()==1){lv_label_set_text(status,"SD-Datei fehlt/ungültig – Standardton.");previewPending=false;}
++    },250,nullptr);
 +}
 +}
 +#endif
 diff --git a/source/graphics/TFT/PhantomUpdate.cpp b/source/graphics/TFT/PhantomUpdate.cpp
 new file mode 100644
-index 0000000..a1fe889
+index 0000000..3bf6ffb
 --- /dev/null
 +++ b/source/graphics/TFT/PhantomUpdate.cpp
-@@ -0,0 +1,361 @@
+@@ -0,0 +1,378 @@
 +// PHANTOM OTA transport. HTTPS and SHA-256; no release signatures.
 +#if defined(T_DECK) && defined(ARDUINO_ARCH_ESP32) && defined(VIEW_320x240)
 +#include "graphics/view/TFT/PhantomUpdate.h"
-+#include "graphics/view/TFT/PhantomSound.h"
++#include "graphics/view/TFT/PhantomSoundProfile.h"
 +#include "graphics/view/TFT/PhantomUpdatePolicy.h"
 +#include "PhantomReleaseConfig.h"
 +#include "sdkconfig.h"
@@ -4548,6 +4580,7 @@ index 0000000..a1fe889
 +};
 +struct Candidate { Manifest m; Source source=Stable; bool valid=false; };
 +static IStorage *volume=nullptr;
++static std::atomic<IStorage*> soundVolume{nullptr};
 +static std::function<bool()> adminAllowed,userAllowed,homeAllowed;
 +static std::atomic<bool> busy{false};
 +static std::atomic<bool> initialCheckDone{false},testNeedsAdmin{true};
@@ -4816,9 +4849,25 @@ index 0000000..a1fe889
 +    }
 +}
 +}
++// Use the very same mounted SD volume as the existing offline-map and OTA paths.
++extern "C" size_t phantomSoundLoadWav(unsigned slot,uint8_t *dest,size_t cap) {
++    auto *sd=soundVolume.load();
++    if(!sd||busy||!dest||slot<1||slot>sound::SlotCount)return 0;
++    char path[40];snprintf(path,sizeof(path),"/phantom-sounds/%02u.wav",slot);
++    auto f=sd->open(path,OpenMode::Read);if(!f)return 0;
++    uint64_t n=f->size();if(n<46||n>cap||n>sound::MaxWav)return 0;
++    size_t pos=0;
++    while(pos<n){
++        size_t count=std::min<size_t>(4096,size_t(n)-pos);
++        int got=f->read(dest+pos,count);
++        if(got<=0||size_t(got)>count)return 0;
++        pos+=got;
++    }
++    return pos;
++}
 +void beginUpdater(IStorage *storage,std::function<bool()> adminAuth,std::function<bool()> userAuth,lv_obj_t *home,std::function<bool()> homeAuth) {
 +    if(ticker)return;
-+    volume=storage;adminAllowed=std::move(adminAuth);userAllowed=std::move(userAuth);homeButton=home;homeAllowed=std::move(homeAuth);
++    volume=storage;soundVolume.store(storage);adminAllowed=std::move(adminAuth);userAllowed=std::move(userAuth);homeButton=home;homeAllowed=std::move(homeAuth);
 +    Preferences p;if(p.begin("ph-ota",true)){testNeedsAdmin=p.getString("testchan","")!="stable";p.end();}
 +    bootTick=lv_tick_get();ticker=lv_timer_create(tick,1000,nullptr);tick(nullptr);
 +}
@@ -7990,3 +8039,78 @@ index bf79478..c983726 100644
      if (!highlighted) {
          lv_obj_set_style_border_color(row.panel, highlightMidGray, LV_PART_MAIN);
          lv_obj_set_style_border_width(row.panel, 1, LV_PART_MAIN);
+diff --git a/include/graphics/view/TFT/PhantomSoundProfile.h b/include/graphics/view/TFT/PhantomSoundProfile.h
+new file mode 100644
+index 0000000..d240d63
+--- /dev/null
++++ b/include/graphics/view/TFT/PhantomSoundProfile.h
+@@ -0,0 +1,69 @@
++#pragma once
++#include "PhantomSound.h"
++#include <cstdint>
++#include <cstddef>
++#include <cstring>
++
++namespace phantom::sound {
++constexpr unsigned BuiltinCount=20, SlotCount=10, Off=30;
++constexpr uint32_t ProfileMagic=0x38534d50;
++constexpr size_t MaxWav=44+16000*2*5;
++struct Profile {
++    uint32_t magic=ProfileMagic;
++    uint32_t global=Default;
++    uint8_t choice[8]{};
++    uint8_t gain[8]{}; // 0=inherit, 1..5 = relative to master
++};
++static_assert(sizeof(Profile)==24,"Persistent sound profile layout");
++inline constexpr const char *namesBuiltin[BuiltinCount]={
++ "Doppelton","Kurzer Ruf","Aufsteigend","Dreiklang","Testimpuls","Testfolge",
++ "Update hell","Update tief","Hilfe kurz","Hilfe wechselnd","Alarm hoch","Alarm doppelt",
++ "SOS Wechselton","SOS Ruf","Einzelimpuls","Drei Impulse","Tiefer Doppelton","Kurzer Ping","Hoher Ping","Wechselimpuls"};
++// Original notification signals, not songs. First 14 retain all previous patterns.
++inline const char *pattern(unsigned n) {
++    if(n<14)return n%2?tones[1+n/2].b:tones[1+n/2].a;
++    constexpr const char *extra[]={"P:d=16,o=5,b=140:c","P3:d=16,o=5,b=145:g,p,g,p,g",
++    "Low:d=8,o=4,b=145:e,p,e","Ping:d=32,o=5,b=150:g","High:d=32,o=6,b=150:c","Alt:d=16,o=5,b=130:c,g,c,g"};
++    return n<BuiltinCount?extra[n-14]:nullptr;
++}
++inline Profile migrate(uint32_t old) {
++    if(!valid(old))old=Default;
++    Profile p; p.global=old&63u;
++    for(unsigned e=Message;e<=Last;++e)p.choice[e]=variant(old,Event(e))==2?Off:2*(e-1)+variant(old,Event(e));
++    return p;
++}
++inline bool validProfile(const Profile &p) {
++    if(p.magic!=ProfileMagic||!valid(p.global)||p.global>63||p.choice[0]||p.gain[0])return false;
++    for(unsigned e=Message;e<=Last;++e)if(p.choice[e]>Off||p.gain[e]>5)return false;
++    return true;
++}
++inline uint32_t legacy(const Profile &p) {
++    auto c=p.global;
++    for(unsigned e=Message;e<=Last;++e)c|=(p.choice[e]==Off?2u:p.choice[e]==2*(e-1)+1?1u:0u)<<(6+2*(e-1));
++    return c;
++}
++inline bool profileAllowed(const Profile &p,Event e,bool channelMuted,bool temporaryMute){
++    return e>=Message&&e<=Last&&p.choice[e]!=Off&&allowed(p.global,e,channelMuted,temporaryMute);
++}
++inline float eventGain(const Profile &p,Event e){
++    return float(volume(p.global))/5.0f*(p.gain[e]?float(p.gain[e])/5.0f:1.0f);
++}
++inline bool wavChoice(unsigned n){return n>=BuiltinCount&&n<Off;}
++inline unsigned fallback(Event e){return 2*(unsigned(e)-1);}
++inline unsigned le16(const uint8_t *p){return unsigned(p[0])|(unsigned(p[1])<<8);}
++inline uint32_t le32(const uint8_t *p){return uint32_t(le16(p))|(uint32_t(le16(p+2))<<16);}
++// Accept only bounded canonical PCM: mono, 16-bit, 16 kHz, <=5 seconds.
++// Reject malformed or truncated input before passing it to the decoder.
++inline bool validWav(const uint8_t *p,size_t n){
++    if(!p||n<46||n>MaxWav||memcmp(p,"RIFF",4)||memcmp(p+8,"WAVEfmt ",8)||memcmp(p+36,"data",4))return false;
++    return le32(p+4)==n-8&&le32(p+16)==16&&le16(p+20)==1&&le16(p+22)==1&&
++        le32(p+24)==16000&&le32(p+28)==32000&&le16(p+32)==2&&le16(p+34)==16&&
++        le32(p+40)==n-44&&(n-44)%2==0;
++}
++}
++#if defined(T_DECK) && defined(ARDUINO_ARCH_ESP32) && defined(VIEW_320x240)
++extern "C" bool phantomSoundGetProfile(phantom::sound::Profile *p);
++extern "C" bool phantomSoundSetProfile(const phantom::sound::Profile *p);
++extern "C" size_t phantomSoundLoadWav(unsigned slot,uint8_t *dest,size_t cap);
++extern "C" unsigned phantomSoundWavStatus(); // 0 normal, 1 fallback, 2 WAV
++#endif

@@ -42,6 +42,8 @@ jobs:
           python tests/test_usb_migration.py | tee -a tests.log
           g++ -std=c++17 -Icheckout/device-ui/include tests/test_sound.cpp -o test-sound
           ./test-sound | tee -a tests.log
+          python tests/test_sound_engine.py checkout/firmware checkout/device-ui | tee -a tests.log
+          python tests/test_sound_storage.py checkout/device-ui | tee -a tests.log
           python tests/test_https_config.py checkout/firmware/sdkconfig.t-deck-tft | tee -a tests.log
           python tests/test_menu_structure.py checkout/device-ui | tee -a tests.log
       - name: Test full LCD menu visibility (host LVGL)

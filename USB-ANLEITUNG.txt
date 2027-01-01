@@ -1,3 +1,3 @@
 Nur für signaturpflichtige Altversionen bzw. Wiederherstellung. Normalerweise GitHub-OTA bevorzugen.
 Dieses SOURCE-Paket enthält keine neue BIN/PMU. Erst den erfolgreichen GitHub-Actions-Build abwarten und das geprüfte CI-Artefakt entpacken.
-USB-Update nur mit passender 3.0.7-App-BIN im dist-Ordner oder beim USB-Helper. Der Helper liest VERSION und prüft das Image. Gerät laden und Teststart bestätigen; keine Factory-Erase. USB-UPDATE-STARTEN.cmd ausführen, richtigen COM-Port wählen, Backup mit JA bestätigen; erst nach Slot-Prüfung FLASH. Kein automatischer Rollback bei USB; Backup offline aufbewahren.
+USB-Update nur mit passender 3.0.8-App-BIN im dist-Ordner oder beim USB-Helper. Der Helper liest VERSION und prüft das Image. Gerät laden und Teststart bestätigen; keine Factory-Erase. USB-UPDATE-STARTEN.cmd ausführen, richtigen COM-Port wählen, Backup mit JA bestätigen; erst nach Slot-Prüfung FLASH. Kein automatischer Rollback bei USB; Backup offline aufbewahren.

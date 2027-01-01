@@ -25,9 +25,9 @@ assert 'phantomDashboard.settingsPage==A::WifiPage)showSettingsPage(A::NetworkPa
 order=re.search(r'const AdminAction order\[\]=\{(.*?)\};',src,re.S).group(1)
 assert re.sub(r'\s','',order).split(',')==['Lock','DeviceSection','NotificationsSection','RadioSection','NetworkSection','GpsSection','FamilySection','MessageSection','NodesSection','SecuritySection','SystemSection','DiagnosticsSection']
 assert 'LV_OBJ_FLAG_FLOATING' in src and 'lv_obj_move_foreground(menuActions[Back])' in src
-assert sound.index('button(panel,Back,"ZURÜCK")')<sound.index('button(body,Volume,')
+assert sound.index('button(panel,Back,"ZURÜCK")')<sound.index('body=lv_obj_create(panel)') and 'controls.resize(1)' in sound
 assert update.index('add(panel,Close,"ZURÜCK")')<update.index('add(body,Install,')
-assert 'if(!admin&&bannerEnabled&&toggleBanner)button(body,Banner' in sound
+assert 'if(!adminMode&&bannerEnabled&&toggleBanner)button(body,Banner' in sound
 # Compile the actual setSettingsPage() body, not a separately re-implemented version.
 page=re.search(r'enum Page\s*\{.*?\};',header,re.S).group(0)
 action=re.search(r'enum MenuAction\s*\{.*?\};',header,re.S).group(0)

@@ -16,11 +16,13 @@ diff --git a/src/AudioThread.h b/src/AudioThread.h
 index 6ae2b50..cfa2706 100644
 --- a/src/AudioThread.h
 +++ b/src/AudioThread.h
-@@ -38,6 +38,8 @@ class AudioThread : public concurrency::OSThread
+@@ -38,6 +38,10 @@ class AudioThread : public concurrency::OSThread
    public:
      AudioThread() : OSThread("Audio") { initOutput(); }
  
 +    void setNotificationGain(float fraction) { audioOut->SetGain(AUDIO_OUTPUT_GAIN * fraction); }
++    // Reuse the board's configured output and amplifier; never create a second I2S driver.
++    auto notificationOutput() { ampEnable(true); return &*audioOut; }
 +
      void beginRttl(const void *data, uint32_t len)
      {
@@ -81,30 +83,53 @@ diff --git a/src/modules/ExternalNotificationModule.cpp b/src/modules/ExternalNo
 index 704813c..2b8dcf6 100644
 --- a/src/modules/ExternalNotificationModule.cpp
 +++ b/src/modules/ExternalNotificationModule.cpp
-@@ -75,6 +75,76 @@ meshtastic_RTTTLConfig rtttlConfig;
+@@ -75,6 +75,130 @@ meshtastic_RTTTLConfig rtttlConfig;
  static const char *rtttlConfigFile = "/prefs/ringtone.proto";
  #endif
  
 +#if defined(T_DECK) && defined(ARDUINO_ARCH_ESP32) && defined(VIEW_320x240) && defined(HAS_I2S)
 +#define PHANTOM_SOUND 1
-+#include "graphics/view/TFT/PhantomSound.h"
++#include "graphics/view/TFT/PhantomSoundProfile.h"
 +#include <Preferences.h>
 +#include <atomic>
++#include <mutex>
++#include <memory>
++#include <new>
++#include <cstdlib>
++#include <esp_heap_caps.h>
++#include <AudioGeneratorWAV.h>
++#include <AudioFileSourcePROGMEM.h>
 +namespace {
 +using namespace phantom::sound;
-+std::atomic<uint32_t> soundConfig{Default};
++std::mutex soundMutex;
++Profile soundProfile=migrate(Default);
 +std::atomic<unsigned> soundRequest{0}; // event in low byte, preview in bit 8
 +std::atomic<bool> soundStop{false};
++std::atomic<unsigned> wavStatus{0};
 +Event activeSound=None;
 +bool activePreview=false;
 +uint32_t soundStarted=0;
++AudioGeneratorWAV wav;
++bool wavBegun=false;
++std::unique_ptr<AudioFileSourcePROGMEM> wavFile;
++std::unique_ptr<uint8_t,decltype(&free)> wavData(nullptr,&free);
++Profile snapshot(){std::lock_guard<std::mutex> l(soundMutex);return soundProfile;}
 +void loadSound(){
 +    Preferences p;
 +    if(p.begin("ph-sound",true)){
-+        auto c=p.getUInt("config",Default);
-+        if(valid(c))soundConfig=c;
++        Profile candidate;
++        if(p.getBytesLength("profile8")==sizeof(candidate)&&p.getBytes("profile8",&candidate,sizeof(candidate))==sizeof(candidate)&&validProfile(candidate))
++            soundProfile=candidate;
++        else soundProfile=migrate(p.getUInt("config",Default));
 +        p.end();
 +    }
++}
++bool saveProfileLocked(const Profile &c){
++    if(!validProfile(c))return false;
++    Preferences p;if(!p.begin("ph-sound",false))return false;
++    bool ok=p.putBytes("profile8",&c,sizeof(c))==sizeof(c);p.end();
++    if(ok)soundProfile=c;
++    return ok;
 +}
 +void enqueueSound(Event e,bool preview){
 +    if(e==None||e>Last)return;
@@ -112,45 +137,76 @@ index 704813c..2b8dcf6 100644
 +    unsigned old=soundRequest.load();
 +    while(queueOver(old,req)&&!soundRequest.compare_exchange_weak(old,req)){}
 +}
++void closeWav(){
++    if(wavBegun){wav.stop();wavBegun=false;}
++    wavFile.reset();
++    wavData.reset();
++}
 +void endSound(){
++    closeWav();
 +    if(activeSound!=None&&audioThread){audioThread->stop();audioThread->setNotificationGain(1.0f);pinMode(0,INPUT);}
 +    activeSound=None;activePreview=false;
 +}
-+void playSound(Event e){
-+    auto c=soundConfig.load();
-+    auto *tone=variant(c,e)==1?tones[e].b:tones[e].a;
-+    audioThread->setNotificationGain(float(volume(c))/5.0f);
-+    audioThread->beginRttl(tone,strlen(tone));
++bool beginWav(unsigned choice){
++    wavData.reset(static_cast<uint8_t*>(heap_caps_malloc(MaxWav,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT)));
++    if(!wavData)return false;
++    size_t n=phantomSoundLoadWav(choice-BuiltinCount+1,wavData.get(),MaxWav);
++    if(!validWav(wavData.get(),n)){closeWav();return false;}
++    wavFile.reset(new(std::nothrow) AudioFileSourcePROGMEM(wavData.get(),n));
++    if(!wavFile||!wav.begin(wavFile.get(),audioThread->notificationOutput())){closeWav();audioThread->stop();return false;}
++    wavBegun=true;return true;
++}
++bool playSound(Event e){
++    auto c=snapshot();unsigned choice=c.choice[e];
++    if(choice==Off)return false;
++    closeWav();
++    wavStatus=0;
++    audioThread->setNotificationGain(eventGain(c,e));
++    if(wavChoice(choice)){
++        if(beginWav(choice)){wavStatus=2;return true;}
++        wavStatus=1;choice=fallback(e);audioThread->setNotificationGain(eventGain(c,e));
++    }
++    auto *tone=pattern(choice);
++    audioThread->beginRttl(tone,strlen(tone));return true;
 +}
 +bool serviceSound(){
 +    if(!audioThread)return false;
 +    if(soundStop.exchange(false))endSound();
 +    unsigned req=soundRequest.exchange(0);auto e=Event(req&255);bool preview=req&256;
-+    auto c=soundConfig.load();
-+    if(e!=None&&e<=Last&&variant(c,e)!=2&&replace(activeSound,activePreview,e,preview)){
++    auto c=snapshot();
++    if(e!=None&&e<=Last&&c.choice[e]!=Off&&replace(activeSound,activePreview,e,preview)){
 +        if(activeSound!=None)endSound();else audioThread->stop();
-+        activeSound=e;activePreview=preview;soundStarted=millis();playSound(e);
++        activeSound=e;activePreview=preview;soundStarted=millis();
++        if(!playSound(e)){endSound();return false;}
 +    }
 +    if(activeSound==None)return false;
-+    if(audioThread->isPlaying())return true;
++    // The existing notification worker exclusively services WAV or RTTTL.
++    if(wavFile){
++        if(wav.isRunning()&&wav.loop())return true;
++        closeWav();
++    }else if(audioThread->isPlaying())return true;
 +    if(critical(activeSound)&&!activePreview&&millis()-soundStarted<12000u){
-+        playSound(activeSound);return true;
++        if(playSound(activeSound))return true;
 +    }
 +    endSound();return false;
 +}
 +}
-+extern "C" uint32_t phantomSoundConfig(){return soundConfig.load();}
++extern "C" uint32_t phantomSoundConfig(){return legacy(snapshot());}
 +extern "C" bool phantomSoundSave(uint32_t c){
++    // Compatibility bridge for legacy UI mute changes. Never erase new assignments.
 +    if(!valid(c))return false;
-+    Preferences p;if(!p.begin("ph-sound",false))return false;
-+    bool ok=p.putUInt("config",c)==sizeof(c);p.end();
-+    if(ok)soundConfig=c;
-+    return ok;
++    std::lock_guard<std::mutex> l(soundMutex);auto next=soundProfile;next.global=c&63u;
++    return saveProfileLocked(next);
 +}
++extern "C" bool phantomSoundGetProfile(Profile *p){if(!p)return false;*p=snapshot();return true;}
++extern "C" bool phantomSoundSetProfile(const Profile *p){
++    if(!p)return false;std::lock_guard<std::mutex> l(soundMutex);return saveProfileLocked(*p);
++}
++extern "C" unsigned phantomSoundWavStatus(){return wavStatus.load();}
 +extern "C" void phantomSoundRequest(unsigned event,bool preview){
 +    if(event==0||event>Last)return;
-+    auto e=Event(event);auto c=soundConfig.load();
-+    if((preview&&variant(c,e)!=2)||(!preview&&allowed(c,e,false,false)))enqueueSound(e,preview);
++    auto e=Event(event);auto c=snapshot();
++    if((preview&&c.choice[e]!=Off)||(!preview&&profileAllowed(c,e,false,false))){if(preview)wavStatus=0;enqueueSound(e,preview);}
 +}
 +extern "C" void phantomSoundStop(){soundRequest=0;soundStop=true;}
 +#endif
@@ -158,18 +214,18 @@ index 704813c..2b8dcf6 100644
  ExternalNotificationModule *externalNotificationModule;
  
  bool externalCurrentState[3] = {};
-@@ -83,6 +153,10 @@ uint32_t externalTurnedOn[3] = {};
+@@ -83,6 +207,10 @@ uint32_t externalTurnedOn[3] = {};
  
  int32_t ExternalNotificationModule::runOnce()
  {
 +#ifdef PHANTOM_SOUND
 +    const bool ownSound=serviceSound();
-+    if(!moduleConfig.external_notification.enabled)return ownSound?25:200;
++    if(!moduleConfig.external_notification.enabled)return ownSound?(wavFile?2:25):200;
 +#endif
      if (!moduleConfig.external_notification.enabled) {
          return INT32_MAX; // we don't need this thread here...
      } else {
-@@ -95,7 +169,11 @@ int32_t ExternalNotificationModule::runOnce()
+@@ -95,7 +223,11 @@ int32_t ExternalNotificationModule::runOnce()
          bool isRtttlPlaying = rtttl::isPlaying();
  #ifdef HAS_I2S
          // audioThread->isPlaying() also handles actually playing the RTTTL, needs to be called in loop
@@ -181,7 +237,7 @@ index 704813c..2b8dcf6 100644
  #endif
  #if defined(HAS_I2S_SPEAKER_NRF52)
          isRtttlPlaying = isRtttlPlaying || nrf52RtttlPlayer.isPlaying();
-@@ -105,9 +183,16 @@ int32_t ExternalNotificationModule::runOnce()
+@@ -105,9 +237,16 @@ int32_t ExternalNotificationModule::runOnce()
          const bool nagWindowExpired = !isNagging || Throttle::deadlinePassed(nagCycleCutoff);
          if (nagWindowExpired && !isRtttlPlaying) {
              // Turn off external notification immediately when timeout is reached, regardless of song state
@@ -199,7 +255,7 @@ index 704813c..2b8dcf6 100644
          }
  
          // If the output is turned on, turn it back off after the given period of time.
-@@ -161,7 +246,11 @@ int32_t ExternalNotificationModule::runOnce()
+@@ -161,7 +300,11 @@ int32_t ExternalNotificationModule::runOnce()
  
          // Play RTTTL over i2s audio interface if enabled as buzzer
  #if defined(HAS_I2S) && !MESHTASTIC_EXCLUDE_RTTTL
@@ -212,17 +268,17 @@ index 704813c..2b8dcf6 100644
              if (audioThread->isPlaying()) {
                  // Continue playing
              } else if (isNagging && !Throttle::deadlinePassed(nagCycleCutoff)) {
-@@ -196,6 +285,9 @@ int32_t ExternalNotificationModule::runOnce()
+@@ -196,6 +339,9 @@ int32_t ExternalNotificationModule::runOnce()
          }
  #endif
  
 +#ifdef PHANTOM_SOUND
-+        if(ownSound)delay=EXT_NOTIFICATION_FAST_THREAD_MS;
++        if(ownSound)delay=wavFile?2:EXT_NOTIFICATION_FAST_THREAD_MS;
 +#endif
          return delay;
      }
  }
-@@ -307,7 +399,11 @@ void ExternalNotificationModule::stopNow()
+@@ -307,7 +453,11 @@ void ExternalNotificationModule::stopNow()
      rtttl::stop();
  #ifdef HAS_I2S
      LOG_INFO("Stop audioThread playback");
@@ -235,7 +291,7 @@ index 704813c..2b8dcf6 100644
  #endif
  #if defined(HAS_I2S_SPEAKER_NRF52)
      nrf52RtttlPlayer.stop();
-@@ -332,7 +428,10 @@ void ExternalNotificationModule::stopNow()
+@@ -332,7 +482,10 @@ void ExternalNotificationModule::stopNow()
      // GPIO0 is used as mclk for I2S audio and set to OUTPUT by the sound library
      // T-Deck uses GPIO0 as trackball button, so restore the mode
  #if defined(T_DECK) || (defined(BUTTON_PIN) && BUTTON_PIN == 0)
@@ -247,7 +303,7 @@ index 704813c..2b8dcf6 100644
  #endif
  #endif
  }
-@@ -366,6 +465,9 @@ ExternalNotificationModule::ExternalNotificationModule()
+@@ -366,6 +519,9 @@ ExternalNotificationModule::ExternalNotificationModule()
      // moduleConfig.external_notification.use_i2s_as_buzzer = true;
      // moduleConfig.external_notification.alert_message_buzzer = true;
  
@@ -257,7 +313,7 @@ index 704813c..2b8dcf6 100644
      if (moduleConfig.external_notification.enabled) {
  #if !MESHTASTIC_EXCLUDE_INPUTBROKER
          if (inputBroker) // put our callback in the inputObserver list
-@@ -425,12 +527,28 @@ ExternalNotificationModule::ExternalNotificationModule()
+@@ -425,12 +581,28 @@ ExternalNotificationModule::ExternalNotificationModule()
          }
      } else {
          LOG_INFO("External Notification Module Disabled");
@@ -279,14 +335,14 @@ index 704813c..2b8dcf6 100644
 +        const auto &ch=channels.getByIndex(1);
 +        bool family=isBroadcast(mp.to)&&mp.channel==1&&ch.role!=meshtastic_Channel_Role_DISABLED&&ch.settings.name[0];
 +        auto e=classify(p.bytes,p.size,family);
-+        auto c=soundConfig.load();
-+        if(allowed(c,e,isMutedForPacket(mp),isSilenced))enqueueSound(e,false);
++        auto c=snapshot();
++        if(profileAllowed(c,e,isMutedForPacket(mp),isSilenced))enqueueSound(e,false);
 +    }
 +#endif
      // Trigger external notification if enabled and not muted; isSilenced is from temporary mute toggles
      if (moduleConfig.external_notification.enabled && !isSilenced) {
          if (!isFromUs(&mp)) {
-@@ -446,6 +564,16 @@ ProcessMessage ExternalNotificationModule::handleReceived(const meshtastic_MeshP
+@@ -446,6 +618,16 @@ ProcessMessage ExternalNotificationModule::handleReceived(const meshtastic_MeshP
  
              const bool isDmToUs = !isBroadcast(mp.to) && isToUs(&mp);
              const bool is_muted = isMutedForPacket(mp);
@@ -303,7 +359,7 @@ index 704813c..2b8dcf6 100644
  
              const bool buzzerModeIsDirectOnly =
                  (config.device.buzzer_mode == meshtastic_Config_DeviceConfig_BuzzerMode_DIRECT_MSG_ONLY);
-@@ -467,6 +595,9 @@ ProcessMessage ExternalNotificationModule::handleReceived(const meshtastic_MeshP
+@@ -467,6 +649,9 @@ ProcessMessage ExternalNotificationModule::handleReceived(const meshtastic_MeshP
              // Alert GPIO Buzzer when receiving a bell = alertBellBuzzer: true
              // Alert GPIO Buzzer when receiving a message = alertMessageBuzzer: true
              // If you are already buzzing, keep going
@@ -313,7 +369,7 @@ index 704813c..2b8dcf6 100644
              buzzerShouldAlert =
                  buzzerShouldAlert || (canBuzz() && ((moduleConfig.external_notification.alert_bell_buzzer && containsBell) ||
                                                      (moduleConfig.external_notification.alert_message_buzzer && !is_muted)));
-@@ -509,6 +640,9 @@ ProcessMessage ExternalNotificationModule::handleReceived(const meshtastic_MeshP
+@@ -509,6 +694,9 @@ ProcessMessage ExternalNotificationModule::handleReceived(const meshtastic_MeshP
  
  void ExternalNotificationModule::triggerBuzzerOutput()
  {

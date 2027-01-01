@@ -1,0 +1,11 @@
+PHANTOM MESH 3.0.8 – eigene Töne und Sprachansagen
+Diesen Ordner phantom-sounds auf die oberste Ebene der SD-Karte kopieren.
+Dateinamen: 01.wav, 02.wav, ... 10.wav. Jeder Platz kann einem oder
+mehreren Ereignissen zugeordnet werden. Es werden keine Aufnahmen versendet.
+Format: unkomprimiertes PCM WAV, mono, 16 Bit, 16000 Hz, maximal 5 Sekunden.
+Beim Export z.B. in Audacity keine zusätzlichen Metadaten setzen.
+Alternativ: python tools/prepare_sound.py eigene-aufnahme.wav SD-Karte/phantom-sounds/01.wav
+Der Konverter akzeptiert 16-Bit-PCM mono/stereo mit 8–96 kHz und max. 5 Sekunden.
+Die Tonbibliothek funktioniert auch ohne SD. Wenn eine ausgewählte Datei nicht
+lesbar/ungültig ist, wird der ursprüngliche Ereigniston gespielt.
+Keine Musikdateien und keine Sprachaufnahme werden mitgeliefert.

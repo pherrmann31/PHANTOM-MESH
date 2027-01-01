@@ -1,0 +1,26 @@
+PHANTOM MESH 3.0.8 – lokale Prüfungen
+
+PASS: tatsächliche C++-Seitenlogik mit simulierten LVGL-Objekten (Modus, Fähigkeiten, PIN, Alt-Eintrag, Rücknavigation).
+PASS: Menüinventar, eindeutige Zuständigkeit, Töne direkt, kein Benutzer-Neustart, Admin-Reihenfolge.
+PASS: actual firmware worker with mocked decoder/NVS/SD: migration, persistence failure, WAV, missing/decoder fallback, preemption, stop and cleanup.
+PASS: tatsächlicher C++-Manifestparser: gültige neue Version, Ablehnung gleicher/älterer Version, Ziel/Kanal/Länge/Hashsyntax und zusätzliche Bytes.
+PASS: real C++ PMU2 parser, offsets, invalid header, legacy magic and truncation rejected.
+PASS: release only for a new version, no overwriting, no downgrade, draft conflict blocked.
+PASS: known confirmed slots, blank OTA data, aborted slot fallback and pending/ambiguous refusal.
+PASS: Stable-Installation für Benutzer, SD/Admin-Sperre, Teststart-Rechte und automatische Prüfung mit Zeitlimit
+PASS: profile migration, all 20 distinct signals, 10 WAV slots, per-event gain, malformed WAV rejection.
+PASS: seven distinct events, family channel isolation, mute override, preview/critical priority and settings validation.
+PASS: blank defaults, explicit activation, lengths, blank/deactivation, independent extra buttons, invalid stored records
+PASS: distinct test alarm, real-alarm precedence, separate test ACK, strict read receipt parser
+PASS: live alarm, history, deduplication, separate explicit ACK, invalid coordinates
+PASS: persistent mode, v2 migration, independent favorite store
+PASS: admin PIN persistent on/off, v1 migration, independent preferences namespace, offline mode, invalid records
+PASS: legacy auto-Blackout removed, points preserved, invalid record
+PASS: mocked Preferences API roundtrip, disabled empty alarm, failure and invalid record handling
+PASS: Python source syntax and WAV converter.
+PASS: actual SD loader with mocked volume: slot paths, missing card/file, busy OTA, oversize/truncation.
+PASS: WAV converter creates canonical mono PCM16/16kHz.
+
+PASS: Git-Patchprüfung (synthetische Kontext-Fixtures), YAML-Syntax, Release hängt von erfolgreichem Build ab.
+
+Nicht ausgeführt: vollständiger Firmware-Build, echtes LVGL-Rendering/Bedienung, Image-/PMU-Tests mit neuer BIN, physische SD-/Audio-/Funkprüfungen.

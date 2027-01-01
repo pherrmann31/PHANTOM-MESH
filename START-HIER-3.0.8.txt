@@ -1,0 +1,37 @@
+PHANTOM MESH 3.0.8 | Philipp Herrmann
+QUELLCODE-PAKET SOUND UPDATE – BUILD DURCH GITHUB ACTIONS
+
+BITTE ZUERST LESEN
+Dieses Paket enthält die neue VERSION, kumulativen Quellpatches, Tools, Tests,
+Anleitungen und SD-Struktur. Die neue Firmware wurde hier noch nicht für das
+ESP32-S3-Gerät kompiliert. Es liegt bewusst KEINE BIN/PMU der Version 3.0.8 bei.
+Die vorangegangene Firmware 3.0.6 wurde nicht umetikettiert. Die früheren
+Prüfprotokolle und Vorschauen unter history/3.0.6 sind historische Belege.
+
+1. ZIP entpacken. Den inneren Ordner PHANTOM-MESH öffnen.
+2. In GitHub Desktop das BESTEHENDE Repository pherrmann31/PHANTOM-MESH öffnen.
+   Repository > Show in Explorer (bzw. Finder). Zuerst prüfen, dass main auf
+   dem erwarteten Stand (3.0.7 Korrektur 1) ist;
+   neuere Änderungen nicht überschreiben.
+3. ALLE INHALTE des entpackten PHANTOM-MESH-Ordners (auch .github, .gitignore)
+   in den bestehenden Repository-Ordner kopieren, vorhandene Dateien ersetzen.
+   Nicht die ZIP selbst oder einen zusätzlich verschachtelten Ordner hochladen.
+   Den vorhandenen .git-Ordner nicht löschen. Keine alten BIN/PMU hochladen.
+4. GitHub Desktop: Commit to main (z.B. PHANTOM MESH 3.0.8 - Sound Update), Push origin.
+5. GitHub > Actions: PHANTOM MESH - LCD build and release muss vollständig
+   erfolgreich sein (build UND release). Die Firmware wird auf GitHub gebaut,
+   das Release v3.0.8 als Latest mit PHANTOM-MESH-UPDATE.pmu veröffentlicht.
+   Es ist kein neuer Signierschlüssel und keine manuelle PMU-Erstellung nötig.
+   Falls Actions fehlschlägt, KEIN Release manuell erzwingen. Den Eintrag
+   "FAIL: dashboard_layout" mit Prüfcode und Quellzeile bzw. das Artefakt
+   phantom-mesh-diagnostics zur Fehleranalyse weitergeben.
+6. Erst nach grünem Lauf und vorhandenem Release auf EINEM Testgerät:
+   WLAN verbinden, SETUP > FIRMWARE-UPDATE > UPDATE PRÜFEN > JETZT INSTALLIEREN.
+   Teststart, Menüs, Funk, GPS/SD, Touch/Trackball, SOS und Lautsprecher prüfen;
+   nur wenn alles funktioniert, UPDATE BESTÄTIGEN. Rollback am echten Gerät
+   unter passenden Bootloader-Voraussetzungen prüfen. Erst danach weitere Geräte.
+
+Release: https://github.com/pherrmann31/PHANTOM-MESH/releases/latest
+Actions: https://github.com/pherrmann31/PHANTOM-MESH/actions
+
+Menüänderungen: MENUE-3.0.7.md; Sound: SOUND-3.0.8.md; Prüfstatus: PRUEFSTATUS.txt.

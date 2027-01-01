@@ -7,11 +7,14 @@ test=r'''
 #include <array>
 #include <cassert>
 #include <cstdio>
-#include "graphics/view/TFT/PhantomSound.h"
+#include "graphics/view/TFT/PhantomSoundProfile.h"
 using namespace phantom::sound;
-static uint32_t cfg=Default;static unsigned request=0;static bool isPreview=false,stopped=false,authorized=true,banner=true;
+static Profile profile=migrate(Default);static uint32_t cfg=Default;static unsigned request=0;static bool isPreview=false,stopped=false,authorized=true,banner=true;
 extern "C" uint32_t phantomSoundConfig(){return cfg;}
 extern "C" bool phantomSoundSave(uint32_t c){if(!valid(c))return false;cfg=c;return true;}
+extern "C" bool phantomSoundGetProfile(Profile *p){*p=profile;return true;}
+extern "C" bool phantomSoundSetProfile(const Profile *p){if(!validProfile(*p))return false;profile=*p;cfg=legacy(profile);return true;}
+extern "C" unsigned phantomSoundWavStatus(){return 0;}
 extern "C" void phantomSoundRequest(unsigned e,bool preview){request=e;isPreview=preview;}
 extern "C" void phantomSoundStop(){stopped=true;}
 #include "SOURCE_PATH"
@@ -37,9 +40,19 @@ int main(int argc,char **argv){
     assert(!control(Emergency)&&!control(phantom::Override));snapshot(d,argv[1]);
     click(phantom::Volume);assert(volume(cfg)==5);click(phantom::Mute);assert(muted(cfg));click(phantom::Stop);assert(stopped);
     click(phantom::Back);assert(!phantom::panel);
-    phantom::openSounds(true,[](){return authorized;},[](){return banner;},[](){banner=!banner;});assert(phantom::panel&&phantom::controls.size()==19);
+    phantom::openSounds(true,[](){return authorized;},[](){return banner;},[](){banner=!banner;});assert(phantom::panel&&phantom::controls.size()==13);
     assert(!control(phantom::Banner));
-    click(Emergency);assert(variant(cfg,Emergency)==1);click(phantom::Preview+Emergency);assert(request==Emergency&&isPreview);
+    click(Emergency);assert(phantom::editing==Emergency);
+    assert(control(phantom::NextTone)&&control(phantom::EventVolume));
+    click(phantom::NextTone);assert(profile.choice[Emergency]==fallback(Emergency)+1);
+    click(phantom::EventVolume);assert(profile.gain[Emergency]==1);
+    for(unsigned i=profile.choice[Emergency];i<BuiltinCount;++i)click(phantom::NextTone);
+    assert(profile.choice[Emergency]==BuiltinCount);
+    click(phantom::Preview);assert(request==Emergency&&isPreview);
+    click(phantom::Back);assert(phantom::editing==None&&phantom::panel);
+    click(Emergency);assert(profile.choice[Emergency]==BuiltinCount);
+    click(phantom::ResetEvent);assert(profile.choice[Emergency]==fallback(Emergency)&&!profile.gain[Emergency]);
+    click(phantom::Back);
     click(phantom::Override);assert(!overrideMute(cfg));
     lv_obj_update_layout(phantom::panel);lv_area_t before,after;lv_obj_get_coords(control(phantom::Back),&before);
     lv_obj_scroll_to_y(phantom::body,100,LV_ANIM_OFF);snapshot(d,argv[2]);
