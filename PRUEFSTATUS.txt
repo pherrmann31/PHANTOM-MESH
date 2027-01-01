@@ -1,15 +1,15 @@
-PHANTOM MESH 3.0.7 | QUELLCODE-RELEASEKANDIDAT
-Basis: unverändertes echtes Releasearchiv 3.0.6, gepinnte Upstream-Commits.
-VERSION und PHANTOM_RELEASE_VERSION: 3.0.7. Firmwarepatch unverändert.
+PHANTOM MESH 3.0.7 | QUELLCODE-RELEASEKANDIDAT – KORREKTUR 1
+GitHub-Lauf #11: laut Nutzerprotokoll Kompilierung bis einschließlich Layout-
+Testprogramm erfolgreich; dashboard_layout fehlgeschlagen. Noch kein neues
+Release veröffentlicht. Exakte fehlgeschlagene Assertion nicht protokolliert.
+Korrigiert: zu knapp bemessenes PIN-Layout, zuverlässige Fehlerdiagnostik,
+LVGL-Style-Selektoren und expliziter Layout-Refresh im Test.
 PASS: Quellpatch-Konsistenz und Apply/Reverse-Check auf synthetischen Kontext-Fixtures.
-PASS: 10 erneut ausgeführte Quell-/Host-Testprogramme (siehe TESTS-3.0.7.txt),
-inklusive tatsächlicher C++ Menü-Seitenlogik mit simulierten LVGL-Objekten,
-Versions-/Manifest-/PMU-Headerparser, Ton-/OTA-Policy, USB-Slotlogik,
-Familie/Blackout/NVS-Mock und Release-Policy.
-PASS: Python-Quellen syntaktisch geprüft.
-OFFEN: vollständiger Upstream-Checkout, ESP32-Build, echter LVGL-Hosttest
-mit 320x240-Rendering (einschließlich Zurück-Position), aktuelle Image-/PMU-
-Prüfung, GitHub-Actions-Lauf und physische Geräteprüfung.
+PASS: 10 erneut ausgeführte Quell-/Host-Testprogramme (siehe TESTS-3.0.7.txt).
+PASS: Python-Quellen syntaktisch geprüft, alle numerischen LCD-Prüffehler
+melden jetzt Quellzeile und Prüfcode. Release-Gate unverändert aktiv.
+OFFEN: vollständiger ESP32-S3-Build und tatsächlicher LVGL-Render-/Interaktions-
+test DER KORREKTUR auf GitHub, aktuelle Image-/PMU-Prüfung, Gerätetest.
 Keine Firmwaredateien für 3.0.7 enthalten. Alte 3.0.6-Prüfbelege sind Historie.
 Entwicklungsentscheidung: Native Upstream-Unterdialoge (inkl. Karten-OSD)
 behalten ihre bestehenden Speicher-/Abbrechen-Layouts, weil der vollständige

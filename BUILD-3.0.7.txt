@@ -1,7 +1,17 @@
-Buildversuch PHANTOM MESH 3.0.7
-Befehl: python setup.py --build
-Ergebnis: PlatformIO fehlt. Installation: python -m pip install platformio
-Kein vollständiger ESP32-S3-/PlatformIO-Build möglich. Gepinnte Upstream-Quellen
-und SDK/Toolchain sind nicht in diesem Workspace vorhanden; der GitHub-Abgleich
-brach bei TLS-Zertifikatsprüfung ab. Es wurde keine TLS-Prüfung deaktiviert.
-Keine neue Firmware erzeugt. GitHub Actions ist vorbereitet, bisher nicht gelaufen.
+PHANTOM MESH 3.0.7 | Korrektur 1 zum GitHub-Lauf #11
+
+Vom Nutzer bereitgestelltes Protokoll: ESP32-Build und Image-Prüfungen liefen
+bis zum anschließenden Host-LCD-Test durch. Auch der Host-Build kompilierte und
+linkte erfolgreich. dashboard_layout schlug danach fehl (CTest-Exitcode 8).
+Die zuletzt protokollierten Prüfungen der neuen Menüstruktur waren erfolgreich.
+Der ursprüngliche Test meldete keine einzelne fehlgeschlagene Assertion.
+Die genaue Fehlerursache ist deshalb durch das Protokoll nicht nachgewiesen.
+
+Korrektur: PIN-Bildschirm ohne Scrollen mit festem Zurück und dynamischer
+Resthöhe für die Tastatur. Zusätzliche Geometrieprüfungen, Ausgabe von
+Prüfcode und Quellzeile sowie fehlgeschlagener Testlauf als Diagnose-Artefakt.
+Die Release-Freigabe bleibt vom vollständigen erfolgreichen Build abhängig.
+
+Die korrigierte Firmware ist lokal nicht vollständig kompilierbar, da die
+gepinnte Upstream-Toolchain und LVGL fehlen. Die Korrektur muss im nächsten
+GitHub-Actions-Lauf getestet werden. Keine neue BIN/PMU in dieser ZIP.

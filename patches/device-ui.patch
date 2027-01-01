@@ -668,10 +668,10 @@ index 0000000..3b21215
 +#endif
 diff --git a/source/graphics/TFT/PhantomDashboard.cpp b/source/graphics/TFT/PhantomDashboard.cpp
 new file mode 100644
-index 0000000..ce623ea
+index 0000000..7f3f791
 --- /dev/null
 +++ b/source/graphics/TFT/PhantomDashboard.cpp
-@@ -0,0 +1,669 @@
+@@ -0,0 +1,674 @@
 +#include "graphics/view/TFT/PhantomDashboard.h"
 +#if defined(VIEW_320x240)
 +#include "graphics/view/TFT/PhantomBrand.h"
@@ -1061,18 +1061,23 @@ index 0000000..ce623ea
 +                               FamilySection,MessageSection,NodesSection,SecuritySection,SystemSection,DiagnosticsSection};
 +    for(unsigned i=0;i<AdminCount;++i)lv_obj_move_to_index(adminActions[order[i]],i);
 +    lv_obj_set_width(adminActions[Lock],LV_PCT(100));
-+    panel(pinPanel,pinTop,"ADMIN | PIN",true);
-+    pinBack=button(pinPanel,"ZURÜCK",28);
++    // The PIN panel has exactly 174 px (y=24..197). Unlike long settings
++    // lists it must not scroll: the back button and every digit stay visible.
++    panel(pinPanel,pinTop,"ADMIN | PIN",false);
++    lv_obj_set_style_pad_all(pinPanel,3,MAIN); lv_obj_set_style_pad_row(pinPanel,2,MAIN);
++    lv_obj_set_flex_align(pinPanel,LV_FLEX_ALIGN_START,LV_FLEX_ALIGN_CENTER,LV_FLEX_ALIGN_START);
++    pinBack=button(pinPanel,"ZURÜCK",28); lv_obj_set_width(pinBack,LV_PCT(95));
 +    pinStatus=label(pinPanel,"6-stellige PIN festlegen",&ui_font_montserrat_14);
-+    lv_obj_set_width(pinStatus,LV_PCT(100)); lv_obj_set_style_text_align(pinStatus,LV_TEXT_ALIGN_CENTER,MAIN);
++    lv_obj_set_size(pinStatus,LV_PCT(100),20); lv_obj_set_style_text_align(pinStatus,LV_TEXT_ALIGN_CENTER,MAIN);
 +    pinDigits=label(pinPanel,"o o o o o o",&ui_font_montserrat_16);
-+    lv_obj_set_width(pinDigits,LV_PCT(100)); lv_obj_set_style_text_align(pinDigits,LV_TEXT_ALIGN_CENTER,MAIN);
++    lv_obj_set_size(pinDigits,LV_PCT(100),22); lv_obj_set_style_text_align(pinDigits,LV_TEXT_ALIGN_CENTER,MAIN);
 +    static const char *pinMap[]={"1","2","3","\n","4","5","6","\n","7","8","9","\n","X","0","DEL",""};
-+    pinKeys=lv_buttonmatrix_create(pinPanel); lv_buttonmatrix_set_map(pinKeys,pinMap); lv_obj_set_size(pinKeys,LV_PCT(100),90);
++    // The matrix takes the remaining height; no fixed size can overrun navigation.
++    pinKeys=lv_buttonmatrix_create(pinPanel); lv_buttonmatrix_set_map(pinKeys,pinMap); lv_obj_set_size(pinKeys,LV_PCT(100),0);
++    lv_obj_set_flex_grow(pinKeys,1);
 +    lv_obj_set_event_bubble(pinKeys,true); lv_obj_set_style_pad_all(pinKeys,2,MAIN);
 +    lv_obj_set_style_pad_row(pinKeys,3,MAIN); lv_obj_set_style_pad_column(pinKeys,3,MAIN);
 +    lv_obj_set_style_text_font(pinKeys,&ui_font_montserrat_14,LV_PART_ITEMS);
-+    pinBackButton(pinPanel,pinBack);
 +    panel(overviewPanel,overviewTop,"PHANTOM | FAMILIE",true);
 +    overviewBack=button(overviewPanel,"ZURÜCK ZUM SOS",29);
 +    overviewStatus=label(overviewPanel,"Keine offenen Alarme.",&ui_font_montserrat_14);
@@ -1276,10 +1281,10 @@ index 0000000..ce623ea
 +    lv_obj_set_style_text_color(objects.keyboard,lv_color_hex(dark()?0xffffff:0x101010),LV_PART_ITEMS);
 +    lv_obj_set_style_border_color(objects.keyboard,lv_color_hex(dark()?EDGE:LIGHT_EDGE),LV_PART_ITEMS);
 +    lv_obj_set_style_border_width(objects.keyboard,1,LV_PART_ITEMS);
-+    lv_obj_set_style_bg_color(objects.keyboard,lv_color_hex(dark()?0x323232:0xe9e9e9),LV_PART_ITEMS|LV_STATE_CHECKED);
-+    lv_obj_set_style_text_color(objects.keyboard,lv_color_hex(dark()?NEON:GREEN_DARK),LV_PART_ITEMS|LV_STATE_CHECKED);
-+    lv_obj_set_style_bg_color(objects.keyboard,lv_color_hex(NEON),LV_PART_ITEMS|LV_STATE_PRESSED);
-+    lv_obj_set_style_text_color(objects.keyboard,lv_color_black(),LV_PART_ITEMS|LV_STATE_PRESSED);
++    lv_obj_set_style_bg_color(objects.keyboard,lv_color_hex(dark()?0x323232:0xe9e9e9),static_cast<lv_style_selector_t>(LV_PART_ITEMS)|static_cast<lv_style_selector_t>(LV_STATE_CHECKED));
++    lv_obj_set_style_text_color(objects.keyboard,lv_color_hex(dark()?NEON:GREEN_DARK),static_cast<lv_style_selector_t>(LV_PART_ITEMS)|static_cast<lv_style_selector_t>(LV_STATE_CHECKED));
++    lv_obj_set_style_bg_color(objects.keyboard,lv_color_hex(NEON),static_cast<lv_style_selector_t>(LV_PART_ITEMS)|static_cast<lv_style_selector_t>(LV_STATE_PRESSED));
++    lv_obj_set_style_text_color(objects.keyboard,lv_color_black(),static_cast<lv_style_selector_t>(LV_PART_ITEMS)|static_cast<lv_style_selector_t>(LV_STATE_PRESSED));
 +    bg(emergencyPanel,dark()?DARK:LIGHT);bg(emergencyTop,NEON);
 +    text(lv_obj_get_child(emergencyTop,0),0x000000);
 +    text(status,dark()?NEON:0x000000); text(preview, dark() ? 0xffffff : 0x101010);
@@ -1337,7 +1342,7 @@ index 0000000..ce623ea
 +    lv_obj_set_style_text_color(pinKeys,lv_color_hex(dark()?0xffffff:0x101010),LV_PART_ITEMS);
 +    lv_obj_set_style_border_color(pinKeys,lv_color_hex(dark()?EDGE:LIGHT_EDGE),LV_PART_ITEMS);
 +    lv_obj_set_style_border_width(pinKeys,1,LV_PART_ITEMS);
-+    lv_obj_set_style_bg_color(pinKeys,lv_color_hex(dark()?0x323232:0xe9e9e9),LV_PART_ITEMS|LV_STATE_FOCUS_KEY);
++    lv_obj_set_style_bg_color(pinKeys,lv_color_hex(dark()?0x323232:0xe9e9e9),static_cast<lv_style_selector_t>(LV_PART_ITEMS)|static_cast<lv_style_selector_t>(LV_STATE_FOCUS_KEY));
 +}
 +}
 +#endif

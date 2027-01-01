@@ -55,6 +55,17 @@ jobs:
           test -f "$LIB"
           python tests/test_sound_dialog.py checkout/device-ui "$LVGL" "$LIB" menu-test/dashboard-preview | tee -a tests.log
           python tests/test_update_dialog.py checkout/device-ui "$LVGL" "$LIB" menu-test/dashboard-preview/update.ppm | tee -a tests.log
+      - name: Save diagnostic logs on failure (not a release)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phantom-mesh-diagnostics
+          path: |
+            build.log
+            tests.log
+            menu-test/Testing/Temporary/LastTest.log
+            menu-test/dashboard-preview/
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
           name: phantom-mesh-verified-build
