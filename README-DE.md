@@ -1,9 +1,18 @@
-# PHANTOM MESH 3.0.6 – Philipp Herrmann
+# PHANTOM MESH 3.0.7 – Philipp Herrmann
 
 Eigene, nicht offizielle Meshtastic-Firmware für **LILYGO T-Deck / T-Deck Plus mit LCD (ESP32-S3, 16 MB Flash)**.
-Das Mesh-Protokoll basiert unverändert auf Meshtastic 2.8.4 / Firmware-Commit 518d1da; deshalb kann in der Meshtastic-App oder in Image-Metadaten weiterhin 2.8.4 erscheinen. PHANTOM-Firmware-Version: 3.0.6.
+Das Mesh-Protokoll basiert unverändert auf Meshtastic 2.8.4 / Firmware-Commit 518d1da; deshalb kann in der Meshtastic-App oder in Image-Metadaten weiterhin 2.8.4 erscheinen. PHANTOM-Firmware-Version: 3.0.7.
 
-## Neu in 3.0.6
+## Neu in 3.0.7
+**Quellcode-Releasekandidat.** Die neue Firmware wird erst mit dem erfolgreichen GitHub-Actions-Lauf gebaut und als Latest veröffentlicht. Keine BIN/PMU der 3.0.7 enthalten; keine alten Firmwaredateien verwenden. Vorhandene 3.0.6-Nachweise sind unter `history/3.0.6` archiviert.
+
+- SETUP: Modus, Anzeige, Töne, Firmware-Update, Geräteinfo; Neustart/Ausschalten ausschließlich Admin.
+- Admin: thematisch sortierte Rubriken und klare Zuständigkeit (Familienkanal nur in Funk & Kanäle bearbeiten, SD neu einlesen nur in System & SD, WLAN-Unterseite, Nachrichten-Banner in Nachrichten).
+- Direkte Tonsteuerung; einheitliche Beschriftung, oben verankertes Zurück in den eigenen Einstellungsseiten, Ton-/Update-Dialogen. Native Upstream-Unterdialoge bleiben erhalten und müssen am Gerät geprüft werden.
+- CI prüft die tatsächliche Menüzuordnung, echte Host-LVGL-Menüregression sowie Ton-/Update-Dialoge vor Veröffentlichung. Details in `MENUE-3.0.7.md`, `PRUEFSTATUS.txt`, `TESTS-3.0.7.txt`.
+- Zum Einspielen ins bestehende GitHub-Desktop-Repository die Anleitung `START-HIER-3.0.7.txt` befolgen.
+
+## Neu in 3.0.6 (historisch)
 - Fehler behoben: Der alte Meshtastic-Klingelton-Menüpunkt wird auf LCD-T-Deck nicht mehr durch die Initialisierung sichtbar. Jede Unterseite zeigt ausschließlich ihre zugeordneten, verfügbaren Elemente.
 - Benutzer: Anzeige/Sprache, Töne/Benachrichtigungen, Firmware-Update, Moduswechsel, Geräteinformationen, Neustart.
 - Admin: Moduswechsel, Funk/Kanäle, Netzwerk, GPS/Karte, Familie/SOS, Nachrichten, Knoten/Favoriten, Gerät/Anzeige, Töne/Meldungen, Sicherheit, System/SD, Diagnose. Nachrichten/Chat und technische Diagnose getrennt; Töne nur in der eigenen Rubrik. Home-Glocke (falls sichtbar) öffnet dieselbe Rubrik.
@@ -43,26 +52,26 @@ Fluorn-Winzeln + 30 km, Raster-PNG PMTiles v3, Zoom 8–15 empfohlen (nicht paus
 /maps/Fluorn-Winzeln/Fluorn-Winzeln.pmtiles
 ```
 Alternativ XYZ: /maps/Fluorn-Winzeln/13/4289/2830.png (nur Pfadbeispiel).
-Admin → GPS/Karte → SD-Karte neu einlesen → Kartenstil wählen → NUR OFFLINE einschalten; Karte öffnen. Falls kein Bild: Datei/Ordnername, gültiges Rasterarchiv, SD (FAT32 oder unterstütztes exFAT), Zoom und Ausschnitt kontrollieren. Vektor-PMTiles und GeoJSON sind keine Rasterkarten. Genauere SD-Anleitung im Ordner SD-Karte.
+Admin → System & SD → SD-Karte neu einlesen; dann Admin → GPS & Karte → Kartenstil wählen → NUR OFFLINE einschalten; Karte öffnen. Falls kein Bild: Datei/Ordnername, gültiges Rasterarchiv, SD (FAT32 oder unterstütztes exFAT), Zoom und Ausschnitt kontrollieren. Vektor-PMTiles und GeoJSON sind keine Rasterkarten. Genauere SD-Anleitung im Ordner SD-Karte.
 
 ## 3. GitHub Desktop / vollständiges reproduzierbares Projekt
 1. ZIP entpacken; der Ordner mit README-DE.md, setup.py, patches/, VERSION und .github/ ist das Projekt. Git und Python 3.12 installieren.
-2. In diesem Ordner ein Terminal öffnen, `git init -b main` ausführen. GitHub Desktop → File → Add local repository → diesen Ordner. Alle Änderungen zum initialen Commit auswählen.
-3. Publish repository → Name `PHANTOM-MESH`, Benutzer `pherrmann31`. Für den Geräte-Download muss das Release-Repository öffentlich erreichbar sein. Keine private Konfiguration, privaten Karten oder Schlüssel hochladen.
+2. Bei vorhandenem Repository dessen aktuellen Stand prüfen und den Inhalt des entpackten Projektordners (inklusive versteckter Dateien) hineinkopieren; .git erhalten. Nicht die ZIP selbst oder eine zusätzliche Ordnerebene hochladen.
+3. Für neue Einrichtung: GitHub Desktop → Add local repository / Publish repository `pherrmann31/PHANTOM-MESH`. Für den Geräte-Download muss das Release-Repository öffentlich erreichbar sein. Keine private Konfiguration, privaten Karten oder Schlüssel hochladen.
 4. Commit/Push. Actions → PHANTOM MESH - LCD build → Run workflow (oder Push auf main). Es werden die exakt festgelegten öffentlichen Upstream-Commits geladen, Patches angewendet, kompiliert und Images geprüft. Nur der main-Releasejob veröffentlicht nach erfolgreichem Build; PR-Builds können nicht veröffentlichen.
 5. Lokal alternativ:
 ```sh
 python -m pip install platformio==6.2.0 cryptography
 python setup.py --build
-python tools/release.py collect --build checkout/firmware/.pio/build/t-deck-tft --out dist --version 3.0.6
-python tests/test_release.py dist/PHANTOM-MESH-TDeck-OTA.bin checkout/firmware/.pio/build/t-deck-tft/partitions.bin 3.0.6
+python tools/release.py collect --build checkout/firmware/.pio/build/t-deck-tft --out dist --version 3.0.7
+python tests/test_release.py dist/PHANTOM-MESH-TDeck-OTA.bin checkout/firmware/.pio/build/t-deck-tft/partitions.bin 3.0.7
 ```
-Die Quellen sind als kumulative Git-Patches mit gepinnten Upstream-Commits enthalten; es handelt sich nicht um ein bereits ausgechecktes vollständiges SDK. setup.py lädt die Originalquellen, Submodule und den Toolchain-Abhängigkeiten. Lizenztexte und Autorenhinweise bleiben erhalten. HISTORIE-2.9.3.md enthält ältere Details, nicht den aktuellen Prüfstatus. Actions wurden lokal vorbereitet, nicht auf GitHub ausgeführt.
+Die Quellen sind als kumulative Git-Patches mit gepinnten Upstream-Commits enthalten; es handelt sich nicht um ein bereits ausgechecktes vollständiges SDK. setup.py lädt die Originalquellen, Submodule und den Toolchain-Abhängigkeiten. Lizenztexte und Autorenhinweise bleiben erhalten. HISTORIE-2.9.3.md enthält ältere Details, nicht den aktuellen Prüfstatus. Actions wurden vorbereitet, nicht auf GitHub ausgeführt. Den grünen Build- UND Release-Job abwarten. Die USB-BINs stehen erst nach einem erfolgreichen Build im CI-Artefakt zur Verfügung.
 
 ## 4. GitHub
 Keine Schlüsselerstellung oder Signatur. Nach Übernahme ins bestehende Repository: Commit und Push. GitHub Actions nutzt den automatisch bereitgestellten GITHUB_TOKEN mit Contents write nur im Releasejob.
 ## 5. Updates
-START-HIER-3.0.6.txt erklärt den OTA-Test. 3.0.4 und 3.0.5 akzeptieren 3.0.6 über GitHub oder SD; 3.0.3 nur zuverlässig per SD. Ein signaturpflichtiges Altgerät akzeptiert PMU2 nicht. Nach Wechsel genügt VERSION erhöhen und Push. SD: nur PHANTOM-MESH-UPDATE.pmu aus dem vertrauenswürdigen Release nach /phantom-ota/. Keine separate Authentisierung der Firmware – kompromittierte GitHub-Releases oder manipulierte SD-Pakete können neue Prüfsummen enthalten.
+START-HIER-3.0.7.txt erklärt Veröffentlichung und OTA-Test. 3.0.6 soll nach erfolgreichem CI-Lauf direkt per PMU2 auf 3.0.7 aktualisieren; 3.0.4/3.0.5 sind ebenfalls PMU2-kompatibel, 3.0.3 nur zuverlässig per SD. Reale Geräteinstallation noch nicht bestätigt. Ein signaturpflichtiges Altgerät akzeptiert PMU2 nicht. Nach Wechsel genügt VERSION erhöhen und Push. SD: nur PHANTOM-MESH-UPDATE.pmu aus dem vertrauenswürdigen Release nach /phantom-ota/. Keine separate Authentisierung der Firmware – kompromittierte GitHub-Releases oder manipulierte SD-Pakete können neue Prüfsummen enthalten.
 
 ## 6. Rollback und Abnahme
 App0: 0x10000–0x64ffff; App1: 0x650000–0xc8ffff. Beide 0x640000 = 6.553.600 Byte. OTADATA 0xe000 (8 KiB), NVS 0x9000. Update schreibt ausschließlich in den anderen App-Slot, erst bei gültigem Image und SHA-256 wechselt die Bootpartition.

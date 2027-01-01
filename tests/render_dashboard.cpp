@@ -48,11 +48,11 @@ int visible=0;for(auto &n:dashboard.nav){if(lv_obj_is_hidden(n.button))continue;
 if(visible!=6)return 12;
 using A=phantom::Dashboard;
 // Regression: the UI itself, not just keyboard input, must use visible UTF-8 umlauts.
-if(strcmp(lv_label_get_text(lv_obj_get_child(dashboard.menuActions[A::Back],0)),"< ZURÜCK")!=0 ||
+if(strcmp(lv_label_get_text(lv_obj_get_child(dashboard.menuActions[A::Back],0)),"ZURÜCK")!=0 ||
    strcmp(lv_label_get_text(lv_obj_get_child(dashboard.familyCancel,0)),"ZURÜCK")!=0 ||
    strcmp(lv_label_get_text(lv_obj_get_child(dashboard.actions[A::Alarm],0)),"ALARM AUSLÖSEN")!=0 ||
    strcmp(lv_label_get_text(lv_obj_get_child(dashboard.overviewAck,0)),"ALARM BESTÄTIGEN")!=0 ||
-   strcmp(lv_label_get_text(lv_obj_get_child(dashboard.adminActions[0],0)),"FUNK / KANÄLE")!=0) return 67;
+   strcmp(lv_label_get_text(lv_obj_get_child(dashboard.adminActions[0],0)),"FUNK & KANÄLE")!=0) return 67;
 
 std::set<lv_obj_t *> distinct;
 for(const auto &row:dashboard.settingsRows) {
@@ -62,7 +62,7 @@ for(const auto &row:dashboard.settingsRows) {
 if(!lv_obj_is_hidden(objects.tab_page_tools)||!lv_obj_is_hidden(lv_tabview_get_tab_bar(objects.controller_tab_view)))return 16;
 auto verifyPage=[&](A::Page pg,bool admin) {
     for(const auto &row:dashboard.settingsRows) {
-        const bool expected=row.page==pg&&(!row.adminOnly||admin)&&row.available&&
+        const bool expected=row.page==pg&&(!row.adminOnly||admin)&&row.available&&!(admin&&pg==A::SetupPage)&&
             (row.button!=dashboard.menuActions[A::PinChange]||dashboard.pinProtection);
         if(lv_obj_is_hidden(row.button)==expected) {
             fprintf(stderr,"visibility failure page %d button %p expected %d\n",int(pg),row.button,expected);
@@ -72,7 +72,7 @@ auto verifyPage=[&](A::Page pg,bool admin) {
     for (uint32_t i=0;i<lv_obj_get_child_count(objects.tab_page_basic_settings);++i) {
         auto *child=lv_obj_get_child(objects.tab_page_basic_settings,i);
         if (lv_obj_is_hidden(child)) continue;
-        if (child==dashboard.menuActions[A::Back] && pg!=A::SetupPage) continue;
+        if ((child==dashboard.menuActions[A::Back]||child==dashboard.settingsBackSpace) && pg!=A::SetupPage) continue;
         if (!distinct.count(child)) {
             fprintf(stderr,"Unregistered visible row on page %d\n",int(pg));
             return false;
@@ -83,21 +83,31 @@ auto verifyPage=[&](A::Page pg,bool admin) {
 };
 for (bool admin : {false,true}) {
     dashboard.setAdminMode(admin);
-    for (auto page : {A::SetupPage,A::DisplayPage,A::NotificationsPage,A::BluetoothPage,A::RadioPage,A::NetworkPage,A::MessagePage,A::NodesPage,A::SecurityPage,A::SystemPage,A::DiagnosticsPage}) {
+    for (auto page : {A::SetupPage,A::DisplayPage,A::NotificationsPage,A::BluetoothPage,A::RadioPage,A::NetworkPage,A::MessagePage,A::NodesPage,A::SecurityPage,A::SystemPage,A::DiagnosticsPage,A::WifiPage}) {
         lv_obj_set_hidden(objects.basic_settings_alert_button,false); // reproduce legacy initialization leak
         dashboard.setSettingsPage(page);
         if (!verifyPage(dashboard.settingsPage,admin)) return 81;
     }
 }
 dashboard.setSettingsPage(A::MessagePage);
-if(lv_obj_is_hidden(dashboard.menuActions[A::ChatChannels]) || lv_obj_is_hidden(dashboard.menuActions[A::MessageDiagnostics]) || !lv_obj_is_hidden(dashboard.menuActions[A::TechnicalStatus])) return 82;
+if(lv_obj_is_hidden(dashboard.menuActions[A::ChatChannels]) || lv_obj_is_hidden(dashboard.menuActions[A::MessageDiagnostics]) || lv_obj_is_hidden(dashboard.menuActions[A::BellMode]) || !lv_obj_is_hidden(dashboard.menuActions[A::TechnicalStatus])) return 82;
 dashboard.setSettingsPage(A::NotificationsPage);
-if(lv_obj_is_hidden(dashboard.menuActions[A::SoundSettings]) || lv_obj_is_hidden(dashboard.menuActions[A::BellMode])) return 83;
-dashboard.setSettingsPage(A::DisplayPage);
-if(!lv_obj_is_hidden(dashboard.menuActions[A::SoundSettings])) return 84;
+if(dashboard.menuActions[A::SoundSettings] || !lv_obj_is_hidden(dashboard.menuActions[A::BellMode])) return 83;
+dashboard.setSettingsPage(A::NetworkPage);
+if(lv_obj_is_hidden(dashboard.menuActions[A::OpenWifi])||!lv_obj_is_hidden(dashboard.menuActions[A::WifiToggle])||!lv_obj_is_hidden(objects.basic_settings_wifi_button))return 84;
+dashboard.setSettingsPage(A::WifiPage);
+if(lv_obj_is_hidden(dashboard.menuActions[A::WifiToggle])||lv_obj_is_hidden(objects.basic_settings_wifi_button)||!lv_obj_is_hidden(dashboard.menuActions[A::BluetoothToggle]))return 85;
+if(lv_obj_has_flag(dashboard.familyChannel,LV_OBJ_FLAG_CLICKABLE))return 86;
 dashboard.setAdminMode(false);
 puts("PASS: all settings pages in both modes; leaked legacy ringtone forcibly hidden.");
 if(!verifyPage(A::SetupPage,false))return 24;
+if(dashboard.menuActions[A::UserReboot]||!lv_obj_is_hidden(objects.basic_settings_reboot_button))return 87;
+std::vector<lv_obj_t*> setupVisible;
+for(uint32_t i=0;i<lv_obj_get_child_count(objects.tab_page_basic_settings);++i){auto *child=lv_obj_get_child(objects.tab_page_basic_settings,i);if(!lv_obj_is_hidden(child))setupVisible.push_back(child);}
+if(setupVisible!=std::vector<lv_obj_t*>{dashboard.adminButton,dashboard.menuActions[A::OpenDisplay],dashboard.menuActions[A::OpenNotifications],dashboard.menuActions[A::UserFirmwareUpdate],dashboard.menuActions[A::UserAbout]})return 88;
+const A::AdminAction adminOrder[]={A::Lock,A::DeviceSection,A::NotificationsSection,A::RadioSection,A::NetworkSection,A::GpsSection,A::FamilySection,A::MessageSection,A::NodesSection,A::SecuritySection,A::SystemSection,A::DiagnosticsSection};
+for(uint32_t i=0;i<A::AdminCount;i++)if(lv_obj_get_child(dashboard.adminPanel,i)!=dashboard.adminActions[adminOrder[i]])return 89;
+puts("PASS: five Setup controls in agreed sequence, admin topic order, banner only in Messages, WLAN subpage, family channel status read-only.");
 if (lv_obj_is_hidden(dashboard.menuActions[A::UserFirmwareUpdate]) || !lv_obj_is_hidden(dashboard.menuActions[A::FirmwareUpdate])) return 78;
 if (!lv_obj_is_hidden(dashboard.homeUpdate)) return 79;
 lv_obj_set_hidden(dashboard.homeUpdate,false);
@@ -164,7 +174,7 @@ dashboard.setSettingsPage(A::BluetoothPage);save("dashboard-preview/bluetooth_se
 if(!lv_obj_is_hidden(dashboard.menuActions[A::BluetoothStart]))return 37;
 
 dashboard.setSettingsPage(A::DisplayPage);save("dashboard-preview/display.ppm");
-dashboard.setSettingsPage(A::NotificationsPage);dashboard.setMenuText(A::BellMode,"NACHRICHTEN-BANNER: AN");save("dashboard-preview/notifications.ppm");
+// LCD tone dialog is exercised separately in test_sound_dialog.py; it opens directly.
 dashboard.setSettingsPage(A::SetupPage);
 lv_obj_set_hidden(objects.controller_panel,true);lv_obj_set_hidden(objects.top_settings_panel,true);
 lv_obj_set_hidden(dashboard.pinPanel,false);lv_obj_set_hidden(dashboard.pinTop,false);
@@ -189,16 +199,23 @@ dashboard.setMenuText(A::MqttToggle,"MQTT: AUS (Neustart)");
 dashboard.setMenuText(A::FtpToggle,"DATEITRANSFER / FTP: AUS");
 dashboard.setMenuText(A::MemoryToggle,"RAM-ANZEIGE: AUS");
 struct PageRender {A::Page page;const char *name;};
-for(auto entry:{PageRender{A::NotificationsPage,"admin_notifications"},PageRender{A::MessagePage,"message_settings"},PageRender{A::RadioPage,"radio"},PageRender{A::NetworkPage,"network"},PageRender{A::DisplayPage,"device"},PageRender{A::SecurityPage,"security"},PageRender{A::NodesPage,"nodes_settings"},PageRender{A::SystemPage,"system"},PageRender{A::DiagnosticsPage,"diagnostics"}}) {
+for(auto entry:{PageRender{A::MessagePage,"message_settings"},PageRender{A::RadioPage,"radio"},PageRender{A::NetworkPage,"network"},PageRender{A::WifiPage,"wifi"},PageRender{A::DisplayPage,"device"},PageRender{A::SecurityPage,"security"},PageRender{A::NodesPage,"nodes_settings"},PageRender{A::SystemPage,"system"},PageRender{A::DiagnosticsPage,"diagnostics"}}) {
     dashboard.setSettingsPage(entry.page);
     if(!verifyPage(entry.page,true))return 29;
     char path[100];snprintf(path,sizeof(path),"dashboard-preview/%s.ppm",entry.name);save(path);
 }
 dashboard.setSettingsPage(A::RadioPage);
 {lv_font_glyph_dsc_t glyph;const auto *f=lv_obj_get_style_text_font(objects.top_basic_settings_label,LV_PART_MAIN);
- if(strcmp(lv_label_get_text(objects.top_basic_settings_label),"FUNK / KANÄLE")!=0 || !lv_font_get_glyph_dsc(f,&glyph,0xC4,0)||glyph.is_placeholder)return 68;}
+ if(strcmp(lv_label_get_text(objects.top_basic_settings_label),"FUNK & KANÄLE")!=0 || !lv_font_get_glyph_dsc(f,&glyph,0xC4,0)||glyph.is_placeholder)return 68;}
 if(lv_obj_is_hidden(objects.basic_settings_channel_button)||lv_obj_is_hidden(objects.basic_settings_region_button)||!lv_obj_is_hidden(objects.basic_settings_wifi_button))return 30;
 dashboard.setSettingsPage(A::DiagnosticsPage);
+lv_obj_update_layout(objects.main_screen);lv_area_t backBefore,backAfter;
+lv_obj_get_coords(dashboard.menuActions[A::Back],&backBefore);
+lv_obj_scroll_to_y(objects.tab_page_basic_settings,180,LV_ANIM_OFF);lv_obj_update_layout(objects.main_screen);
+lv_obj_get_coords(dashboard.menuActions[A::Back],&backAfter);
+if(backBefore.y1!=backAfter.y1||backAfter.y1<24||backAfter.y2>=198)return 90;
+lv_obj_scroll_to_y(objects.tab_page_basic_settings,0,LV_ANIM_OFF);
+puts("PASS: Zurück im Admin-Menü bleibt beim Scrollen oben.");
 if(lv_obj_is_hidden(objects.tools_mesh_detector_button)||!lv_obj_is_hidden(objects.basic_settings_channel_button))return 31;
 lv_obj_set_hidden(objects.controller_panel,true);lv_obj_set_hidden(objects.top_settings_panel,true);
 lv_obj_set_hidden(dashboard.offlinePanel,false);lv_obj_set_hidden(dashboard.offlineTop,false);
@@ -232,11 +249,14 @@ for(auto a:{phantom::Dashboard::Send,phantom::Dashboard::Cancel}) {
 lv_obj_set_hidden(dashboard.emergencyPanel,true);lv_obj_set_hidden(dashboard.emergencyTop,true);
 lv_obj_set_hidden(dashboard.familyPanel,false);lv_obj_set_hidden(dashboard.familyTop,false);
 phantom::FamilySettings settings; if(!settings.set(phantom::FamilySettings::AlarmText,"Test: Familiennetz aktiv"))return 9;
-dashboard.showFamilyList(settings);lv_label_set_text_static(lv_obj_get_child(dashboard.familyChannel,0),"KANAL 2: Herrmann / BEARBEITEN");dashboard.refreshTheme(objects.settings_button);save("dashboard-preview/family.ppm");
+dashboard.showFamilyList(settings);lv_label_set_text_static(dashboard.familyChannel,"Familienkanal: Herrmann | Funk & Kanäle");dashboard.refreshTheme(objects.settings_button);save("dashboard-preview/family.ppm");
 lv_obj_scroll_to_y(dashboard.familyList,500,LV_ANIM_OFF);save("dashboard-preview/family_admin.ppm");
 lv_obj_scroll_to_y(dashboard.familyList,0,LV_ANIM_OFF);
 dashboard.showFamilyEditor(phantom::FamilySettings::AlarmText,settings);save("dashboard-preview/family_editor.ppm");
-lv_area_t a;lv_obj_get_coords(dashboard.familySave,&a);if(a.y2>=198) return 10;
+lv_area_t a, familyBackBefore, familyBackAfter;lv_obj_get_coords(dashboard.familyCancel,&familyBackBefore);
+lv_obj_scroll_to_view(dashboard.familySave,LV_ANIM_OFF);lv_obj_update_layout(objects.main_screen);
+lv_obj_get_coords(dashboard.familySave,&a);lv_obj_get_coords(dashboard.familyCancel,&familyBackAfter);
+if(a.y2>=198||a.y1<24||familyBackBefore.y1!=familyBackAfter.y1)return 10;
 // Exercise real LVGL keyboard events rather than merely testing that glyphs exist.
 lv_obj_set_hidden(dashboard.familyPanel,true);lv_obj_set_hidden(dashboard.familyTop,true);
 lv_obj_set_hidden(dashboard.overviewPanel,false);lv_obj_set_hidden(dashboard.overviewTop,false);

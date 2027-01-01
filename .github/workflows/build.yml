@@ -30,6 +30,7 @@ jobs:
         run: |
           set -o pipefail
           VERSION=$(cat VERSION)
+          rm -rf dist  # fresh CI output; never package earlier firmware
           python tools/release.py collect --build checkout/firmware/.pio/build/t-deck-tft --out dist --version "$VERSION"
           python tests/test_release.py dist/PHANTOM-MESH-TDeck-OTA.bin checkout/firmware/.pio/build/t-deck-tft/partitions.bin "$VERSION" | tee tests.log
           python tests/test_manifest_parser.py checkout/device-ui/source/graphics/TFT/PhantomUpdate.cpp "$VERSION" | tee -a tests.log
@@ -42,12 +43,18 @@ jobs:
           g++ -std=c++17 -Icheckout/device-ui/include tests/test_sound.cpp -o test-sound
           ./test-sound | tee -a tests.log
           python tests/test_https_config.py checkout/firmware/sdkconfig.t-deck-tft | tee -a tests.log
+          python tests/test_menu_structure.py checkout/device-ui | tee -a tests.log
       - name: Test full LCD menu visibility (host LVGL)
         run: |
           set -o pipefail
           cmake -S tests -B menu-test -G Ninja -DLVGL_DIR="$PWD/checkout/firmware/.pio/libdeps/t-deck-tft/lvgl" -DUI_DIR="$PWD/checkout/device-ui" -DFIRMWARE_DIR="$PWD/checkout/firmware"
           cmake --build menu-test --target phantom_dashboard -j2
           ctest --test-dir menu-test --output-on-failure -R dashboard_layout | tee -a tests.log
+          LVGL="$PWD/checkout/firmware/.pio/libdeps/t-deck-tft/lvgl"
+          LIB=$(find "$PWD/menu-test" -name liblvgl.a -print -quit)
+          test -f "$LIB"
+          python tests/test_sound_dialog.py checkout/device-ui "$LVGL" "$LIB" menu-test/dashboard-preview | tee -a tests.log
+          python tests/test_update_dialog.py checkout/device-ui "$LVGL" "$LIB" menu-test/dashboard-preview/update.ppm | tee -a tests.log
       - uses: actions/upload-artifact@v4
         with:
           name: phantom-mesh-verified-build
@@ -55,6 +62,7 @@ jobs:
             dist/
             build.log
             tests.log
+            menu-test/dashboard-preview/
           if-no-files-found: error
   release:
     if: github.repository == 'pherrmann31/PHANTOM-MESH' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

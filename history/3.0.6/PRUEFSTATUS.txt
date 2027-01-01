@@ -1,0 +1,21 @@
+PHANTOM MESH 3.0.6 – 31.12.2026
+T-Deck / T-Deck Plus LCD – lokaler Build SUCCESS, PlatformIO t-deck-tft.
+App 4.321.712 / 6.553.600 Byte, Flash 65,9%, RAM 42,8%.
+ESP32-S3 App/Bootloader, Header, SHA256, Partitions-MD5 und Factory-Offsets: PASS.
+PMU2: Paketkopf, Hash, Ziel/Version, Länge, manipuliertes Paket abgelehnt: PASS.
+LVGL-Hosttest mit LCD-T-Deck-Makros und simulierten Preferences: PASS.
+Absichtliche Einblendung der alten Klingelton-Zeile auf allen Unterseiten in beiden Modi:
+nur zugeordnete, verfügbare Menüelemente sichtbar; alter Eintrag stets ausgeblendet.
+Nachrichten getrennt von Diagnose und Töne nur in eigener Rubrik: PASS.
+Home, Chat-Icons, deutsche Schriftzeichen, SOS, Tastatur: LVGL-Regression PASS.
+Tonklassifizierung, Kanal 2, Mute-Override, Priorität, Vorschau, Einstellungen: PASS.
+Ton-Dialog und Update-Dialog mit simulierten Brücken: PASS.
+OTA-Policy, Manifestparser, USB-Slotprüfung, Release-Policy, HTTPS-Konfiguration: PASS.
+SDK Rollback aktiviert; ESP32-Hardwareverhalten/Rollback nicht live getestet.
+Keine eigene Firmware-Signatur (Nutzerwunsch); SHA-256 und HTTPS CA-/Hostnamenprüfung,
+SDK-Zertifikatsdatumprüfung aus. Upstream-Warnungen bleiben.
+Lokaler Build verwendete vorhandenes LovyanGFX 1.2.35 aus PlatformIO-Cache.
+GitHub Actions erhält den gepinnten Upstream-Archiv-Link derselben Version statt
+der früher fehlgeschlagenen Registry-Abhängigkeit, live noch nicht ausgeführt.
+Physische Tonausgabe, Lautstärke, NVS am Gerät, LoRa-Empfang, Online-OTA-Installation
+und GitHub Actions vor Familienausrollung auf echtem Gerät testen.

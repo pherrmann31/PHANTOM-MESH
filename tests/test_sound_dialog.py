@@ -9,7 +9,7 @@ test=r'''
 #include <cstdio>
 #include "graphics/view/TFT/PhantomSound.h"
 using namespace phantom::sound;
-static uint32_t cfg=Default;static unsigned request=0;static bool isPreview=false,stopped=false,authorized=true;
+static uint32_t cfg=Default;static unsigned request=0;static bool isPreview=false,stopped=false,authorized=true,banner=true;
 extern "C" uint32_t phantomSoundConfig(){return cfg;}
 extern "C" bool phantomSoundSave(uint32_t c){if(!valid(c))return false;cfg=c;return true;}
 extern "C" void phantomSoundRequest(unsigned e,bool preview){request=e;isPreview=preview;}
@@ -32,14 +32,18 @@ int main(int argc,char **argv){
     lv_init();auto *d=lv_display_create(320,240);
     lv_display_set_color_format(d,LV_COLOR_FORMAT_RGB565);lv_display_set_buffers(d,buf.data(),nullptr,sizeof(buf),LV_DISPLAY_RENDER_MODE_FULL);lv_display_set_flush_cb(d,flush);
     lv_display_set_theme(d,lv_theme_default_init(d,lv_color_hex(0x176b0a),lv_color_hex(0x2cff05),true,&ui_font_montserrat_14));
-    phantom::openSounds(false,[](){return authorized;});assert(phantom::panel&&phantom::controls.size()==4);
+    phantom::openSounds(false,[](){return authorized;},[](){return banner;},[](){banner=!banner;});assert(phantom::panel&&phantom::controls.size()==5);
+    assert(phantom::controls.front().first==phantom::Back); click(phantom::Banner);assert(!banner);
     assert(!control(Emergency)&&!control(phantom::Override));snapshot(d,argv[1]);
     click(phantom::Volume);assert(volume(cfg)==5);click(phantom::Mute);assert(muted(cfg));click(phantom::Stop);assert(stopped);
     click(phantom::Back);assert(!phantom::panel);
-    phantom::openSounds(true,[](){return authorized;});assert(phantom::panel&&phantom::controls.size()==19);
+    phantom::openSounds(true,[](){return authorized;},[](){return banner;},[](){banner=!banner;});assert(phantom::panel&&phantom::controls.size()==19);
+    assert(!control(phantom::Banner));
     click(Emergency);assert(variant(cfg,Emergency)==1);click(phantom::Preview+Emergency);assert(request==Emergency&&isPreview);
     click(phantom::Override);assert(!overrideMute(cfg));
-    lv_obj_scroll_to_y(phantom::panel,100,LV_ANIM_OFF);snapshot(d,argv[2]);
+    lv_obj_update_layout(phantom::panel);lv_area_t before,after;lv_obj_get_coords(control(phantom::Back),&before);
+    lv_obj_scroll_to_y(phantom::body,100,LV_ANIM_OFF);snapshot(d,argv[2]);
+    lv_obj_get_coords(control(phantom::Back),&after);assert(before.y1==after.y1);
     authorized=false;lv_tick_inc(300);lv_timer_handler();assert(!phantom::panel);
     puts("PASS: user controls, admin-only patterns, preview, local stop, persisted model, authorization exit; LVGL LCD renders.");
 }

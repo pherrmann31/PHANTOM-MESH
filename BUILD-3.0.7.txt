@@ -1,0 +1,7 @@
+Buildversuch PHANTOM MESH 3.0.7
+Befehl: python setup.py --build
+Ergebnis: PlatformIO fehlt. Installation: python -m pip install platformio
+Kein vollständiger ESP32-S3-/PlatformIO-Build möglich. Gepinnte Upstream-Quellen
+und SDK/Toolchain sind nicht in diesem Workspace vorhanden; der GitHub-Abgleich
+brach bei TLS-Zertifikatsprüfung ab. Es wurde keine TLS-Prüfung deaktiviert.
+Keine neue Firmware erzeugt. GitHub Actions ist vorbereitet, bisher nicht gelaufen.

@@ -22,7 +22,7 @@ Quelle Mittelpunkt: https://www.geonames.org/6555819/fluorn-winzeln.html
    PMTiles-Archiv umbenennen in Fluorn-Winzeln.pmtiles und kopieren nach:
        /maps/Fluorn-Winzeln/Fluorn-Winzeln.pmtiles
    Bei ZIP-Einzelkacheln: /maps/Fluorn-Winzeln/<z>/<x>/<y>.png
-5. T-Deck einschalten, Admin → GPS / Karte → SD-Karte neu einlesen.
+5. T-Deck einschalten, Admin → System & SD → SD-Karte neu einlesen; anschließend Admin → GPS & Karte.
    Kartenstil Fluorn-Winzeln auswählen, NUR OFFLINE: AN einschalten.
    PMTiles: Karte öffnet sich automatisch im Archivbereich (oder auf gültigem GPS im Archiv); Zoom wird auf den Archivbereich begrenzt.
 6. Mit ausgeschaltetem WLAN (und ohne Internet) bei mehreren Zoomstufen prüfen.

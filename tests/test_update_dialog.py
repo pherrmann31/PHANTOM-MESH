@@ -3,9 +3,11 @@ No network, device flash or real update occurs.
 Usage: python test_update_dialog.py <device-ui> <lvgl> <liblvgl.a> <preview.ppm>
 """
 from pathlib import Path
-import tempfile, subprocess, sys
+import tempfile, subprocess, sys, re
 ui,lvgl,lib,preview=map(lambda x:Path(x).resolve(),sys.argv[1:])
 source=(ui/'source/graphics/TFT/PhantomUpdate.cpp').read_text()
+current=re.search(r'PHANTOM_RELEASE_VERSION \"([^\"]+)\"',(ui/'source/graphics/TFT/PhantomReleaseConfig.h').read_text()).group(1)
+major,minor,patch=map(int,current.split('.')); next_version=f'{major}.{minor}.{patch+1}'
 tick=source[source.index('void setButtonText('):source.index('}\nvoid beginUpdater(')]
 open_code=source[source.index('void openUpdater(bool technical) {'):source.index('\n}\n#else')]
 header=r'''
@@ -20,7 +22,7 @@ header=r'''
 #include <atomic>
 #include <functional>
 using namespace phantom;
-#define PHANTOM_RELEASE_VERSION "3.0.6"
+#define PHANTOM_RELEASE_VERSION "CURRENT_VERSION"
 namespace sound { enum Event { Update }; }
 void phantomSoundRequest(unsigned,bool){}
 LV_FONT_DECLARE(ui_font_montserrat_14)
@@ -61,13 +63,13 @@ int main(int argc,char **argv){
     lv_display_set_flush_cb(d,flush);
     lv_display_set_theme(d,lv_theme_default_init(d,lv_color_hex(0x176b0a),lv_color_hex(0x2cff05),true,&ui_font_montserrat_14));
     homeButton=lv_button_create(lv_screen_active());lv_label_create(homeButton);
-    stableCandidate={{"3.0.7","stable"},Stable,true};
+    stableCandidate={{"NEXT_VERSION","stable"},Stable,true};
     lv_tick_inc(11000);
     isHome=false;tick(nullptr);assert(!panel);
     isHome=true;isUser=false;tick(nullptr);assert(!panel);
     isUser=true;tick(nullptr);assert(panel);assert(buttons.size()==3);
-    assert(buttons[0].first==Install&&buttons[1].first==CheckStable&&buttons[2].first==Close);
-    assert(!lv_obj_has_state(buttons[0].second,LV_STATE_DISABLED));
+    assert(buttons[0].first==Close&&buttons[1].first==Install&&buttons[2].first==CheckStable);
+    assert(!lv_obj_has_state(buttons[1].second,LV_STATE_DISABLED));
     lv_obj_update_layout(panel);lv_refr_now(d);
     lv_area_t pa;lv_obj_get_coords(panel,&pa);
     for(auto &entry:buttons){
@@ -78,13 +80,13 @@ int main(int argc,char **argv){
     for(auto c:frame){fputc(((c>>11)&31)*255/31,f);fputc(((c>>5)&63)*255/63,f);fputc((c&31)*255/31,f);}fclose(f);
     dismiss();tick(nullptr);assert(!panel);assert(!lv_obj_is_hidden(homeButton));
     openUpdater(false);assert(panel);dismiss();
-    testBootFlag=true;tick(nullptr);assert(panel);assert(buttons[0].first==Accept&&buttons[1].first==Rollback);
+    testBootFlag=true;tick(nullptr);assert(panel);assert(buttons[0].first==Close&&buttons[1].first==Accept&&buttons[2].first==Rollback);
     testBootFlag=false;tick(nullptr);assert(!panel);
     puts("PASS: Update-Popup auf Home einmalig, keine Unterbrechung auf anderen Seiten oder bei Sperre, Später erhält Hinweis, Benutzer-Buttons passen aufs LCD, Bestätigungsdialog.");
 }
 '''
 with tempfile.TemporaryDirectory(dir=Path.cwd()) as tmp:
-    t=Path(tmp);(t/'test.cpp').write_text(header+tick+open_code+main)
+    t=Path(tmp);(t/'test.cpp').write_text((header+tick+open_code+main).replace('CURRENT_VERSION',current).replace('NEXT_VERSION',next_version))
     flags=['-DLV_CONF_SKIP','-DLV_LVGL_H_INCLUDE_SIMPLE','-I'+str(lvgl),' -I'+str(lvgl/'include/lvgl'),'-I'+str(lvgl/'include'),'-I'+str(ui/'include')]
     flags=[s.strip() for s in flags]
     objs=[]

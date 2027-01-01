@@ -1,0 +1,31 @@
+ESP-Image, Partitions-MD5, Factory-Offsets: OK. App: 4321712/6553600, SHA256 be288d31216821b42afdc912477c7a84f7466809fabeeb62956cd3a400d110f5
+PASS: ESP32-S3 Image, SHA256, Länge, Ziel/Version und Partitionen; beschädigte Images abgelehnt.
+PASS: PMU2 checksum and image exact, malformed header, modified data, wrong version, truncation and extra bytes rejected.
+PMU2: Image, SHA-256, Länge, Version geprüft. Keine Signatur.
+PASS: tatsächlicher C++-Manifestparser: gültige neue Version, Ablehnung gleicher/älterer Version, Ziel/Kanal/Länge/Hashsyntax und zusätzliche Bytes.
+PASS: real C++ PMU2 parser, offsets, invalid header, legacy magic and truncation rejected.
+PASS: release only for a new version, no overwriting, no downgrade, draft conflict blocked.
+PASS: known confirmed slots, blank OTA data, aborted slot fallback and pending/ambiguous refusal.
+PASS: generated ESP32-S3 SDK config: HTTPS/TLS, full CA bundle, capacity, no insecure TLS.
+PASS: seven distinct events, family channel isolation, mute override, preview/critical priority and settings validation.
+PASS: Stable-Installation für Benutzer, SD/Admin-Sperre, Teststart-Rechte und automatische Prüfung mit Zeitlimit
+PASS: user controls, admin-only patterns, preview, local stop, persisted model, authorization exit; LVGL LCD renders.
+PASS: Update-Popup auf Home einmalig, keine Unterbrechung auf anderen Seiten oder bei Sperre, Später erhält Hinweis, Benutzer-Buttons passen aufs LCD, Bestätigungsdialog.
+init
+group ready
+boot ready
+views ready
+theme ready
+before render
+nav 2 201 51 237
+nav 108 201 157 237
+nav 161 201 210 237
+nav 55 201 104 237
+nav 214 201 263 237
+nav 267 201 316 237
+PASS: Home-Benutzername, Kurzname/Fallback, lange Unicode-Namen und Header-Grenzen.
+PASS: all settings pages in both modes; leaked legacy ringtone forcibly hidden.
+PASS: Update-Hinweis auf Home, normaler Menüpunkt sichtbar und technischer Menüpunkt im Benutzer-Modus verborgen.
+PASS: PHANTOM Chat-Status-Icons im echten 14px-Font.
+PASS: real LVGL UTF-8 menu text, key input, lower/upper umlauts and non-placeholder glyphs at 12/14/16/20 px
+Dashboard view and emergency panels rendered with LVGL (example data only)

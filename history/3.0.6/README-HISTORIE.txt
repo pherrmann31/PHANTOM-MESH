@@ -1,0 +1,1 @@
+Historischer Stand 3.0.6. Prüfnachweise, Screenshots und Prüfsummen gelten nur für die damaligen Dateien. Keine dieser Dateien belegt einen Build oder Hardwaretest von 3.0.7. Die alten BIN/PMU sind bewusst nicht im 3.0.7-Quellcodepaket enthalten.

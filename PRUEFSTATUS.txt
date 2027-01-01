@@ -1,21 +1,17 @@
-PHANTOM MESH 3.0.6 – 31.12.2026
-T-Deck / T-Deck Plus LCD – lokaler Build SUCCESS, PlatformIO t-deck-tft.
-App 4.321.712 / 6.553.600 Byte, Flash 65,9%, RAM 42,8%.
-ESP32-S3 App/Bootloader, Header, SHA256, Partitions-MD5 und Factory-Offsets: PASS.
-PMU2: Paketkopf, Hash, Ziel/Version, Länge, manipuliertes Paket abgelehnt: PASS.
-LVGL-Hosttest mit LCD-T-Deck-Makros und simulierten Preferences: PASS.
-Absichtliche Einblendung der alten Klingelton-Zeile auf allen Unterseiten in beiden Modi:
-nur zugeordnete, verfügbare Menüelemente sichtbar; alter Eintrag stets ausgeblendet.
-Nachrichten getrennt von Diagnose und Töne nur in eigener Rubrik: PASS.
-Home, Chat-Icons, deutsche Schriftzeichen, SOS, Tastatur: LVGL-Regression PASS.
-Tonklassifizierung, Kanal 2, Mute-Override, Priorität, Vorschau, Einstellungen: PASS.
-Ton-Dialog und Update-Dialog mit simulierten Brücken: PASS.
-OTA-Policy, Manifestparser, USB-Slotprüfung, Release-Policy, HTTPS-Konfiguration: PASS.
-SDK Rollback aktiviert; ESP32-Hardwareverhalten/Rollback nicht live getestet.
-Keine eigene Firmware-Signatur (Nutzerwunsch); SHA-256 und HTTPS CA-/Hostnamenprüfung,
-SDK-Zertifikatsdatumprüfung aus. Upstream-Warnungen bleiben.
-Lokaler Build verwendete vorhandenes LovyanGFX 1.2.35 aus PlatformIO-Cache.
-GitHub Actions erhält den gepinnten Upstream-Archiv-Link derselben Version statt
-der früher fehlgeschlagenen Registry-Abhängigkeit, live noch nicht ausgeführt.
-Physische Tonausgabe, Lautstärke, NVS am Gerät, LoRa-Empfang, Online-OTA-Installation
-und GitHub Actions vor Familienausrollung auf echtem Gerät testen.
+PHANTOM MESH 3.0.7 | QUELLCODE-RELEASEKANDIDAT
+Basis: unverändertes echtes Releasearchiv 3.0.6, gepinnte Upstream-Commits.
+VERSION und PHANTOM_RELEASE_VERSION: 3.0.7. Firmwarepatch unverändert.
+PASS: Quellpatch-Konsistenz und Apply/Reverse-Check auf synthetischen Kontext-Fixtures.
+PASS: 10 erneut ausgeführte Quell-/Host-Testprogramme (siehe TESTS-3.0.7.txt),
+inklusive tatsächlicher C++ Menü-Seitenlogik mit simulierten LVGL-Objekten,
+Versions-/Manifest-/PMU-Headerparser, Ton-/OTA-Policy, USB-Slotlogik,
+Familie/Blackout/NVS-Mock und Release-Policy.
+PASS: Python-Quellen syntaktisch geprüft.
+OFFEN: vollständiger Upstream-Checkout, ESP32-Build, echter LVGL-Hosttest
+mit 320x240-Rendering (einschließlich Zurück-Position), aktuelle Image-/PMU-
+Prüfung, GitHub-Actions-Lauf und physische Geräteprüfung.
+Keine Firmwaredateien für 3.0.7 enthalten. Alte 3.0.6-Prüfbelege sind Historie.
+Entwicklungsentscheidung: Native Upstream-Unterdialoge (inkl. Karten-OSD)
+behalten ihre bestehenden Speicher-/Abbrechen-Layouts, weil der vollständige
+Upstream-Quellbaum zur Layoutprüfung fehlt; eigene PHANTOM-Menüs und Dialoge
+bekommen oben fest positioniertes Zurück. CI-Tests und Gerät müssen dies bestätigen.

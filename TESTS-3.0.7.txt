@@ -1,0 +1,20 @@
+PHANTOM MESH 3.0.7 — lokale Quell-/Host-Prüfungen
+PATCH-MECHANIK: git apply --check / apply / reverse --check auf synthetischen Kontext-Fixtures erfolgreich für 30 UI- und 8 Firmware-Dateien. Keine echte Upstream-Kopie; bisherige Upstream-Kontext-/Löschzeilen unverändert.
+PASS: tatsächliche C++-Seitenlogik mit simulierten LVGL-Objekten (Modus, Fähigkeiten, PIN, Alt-Eintrag, Rücknavigation).
+PASS: Menüinventar, eindeutige Zuständigkeit, Töne direkt, kein Benutzer-Neustart, Admin-Reihenfolge.
+PASS: tatsächlicher C++-Manifestparser: gültige neue Version, Ablehnung gleicher/älterer Version, Ziel/Kanal/Länge/Hashsyntax und zusätzliche Bytes.
+PASS: real C++ PMU2 parser, offsets, invalid header, legacy magic and truncation rejected.
+PASS: release only for a new version, no overwriting, no downgrade, draft conflict blocked.
+PASS: known confirmed slots, blank OTA data, aborted slot fallback and pending/ambiguous refusal.
+PASS: seven distinct events, family channel isolation, mute override, preview/critical priority and settings validation.
+PASS: Stable-Installation für Benutzer, SD/Admin-Sperre, Teststart-Rechte und automatische Prüfung mit Zeitlimit
+PASS: blank defaults, explicit activation, lengths, blank/deactivation, independent extra buttons, invalid stored records
+PASS: distinct test alarm, real-alarm precedence, separate test ACK, strict read receipt parser
+PASS: live alarm, history, deduplication, separate explicit ACK, invalid coordinates
+PASS: persistent mode, v2 migration, independent favorite store
+PASS: admin PIN persistent on/off, v1 migration, independent preferences namespace, offline mode, invalid records
+PASS: legacy auto-Blackout removed, points preserved, invalid record
+PASS: mocked Preferences API roundtrip, disabled empty alarm, failure and invalid record handling
+PASS: Python-Quellen syntaktisch geparst.
+
+Nicht ausgeführt: vollständiger ESP32-S3-Build, tatsächliches Upstream-Anwenden, LVGL-Render-/Interaktionstest, neue BIN/PMU-/Partitionsprüfung und Hardware. GitHub Actions muss diese Build-/Host-/Image-Prüfungen erfolgreich abschließen.
